@@ -1,0 +1,13 @@
+{
+  "welcome": "Welcome to OpenPLC Editor",
+  "noProjectLoaded": "No project is currently loaded. Please provide a project ID in the URL to load a project.",
+  "example": "Example:",
+  "menu": {
+    "newProject": "New Project",
+    "open": "Open",
+    "openLocalProject": "Local project…",
+    "openCloudProject": "Autonomy Edge project…",
+    "documentation": "Documentation",
+    "exit": "Exit"
+  }
+}

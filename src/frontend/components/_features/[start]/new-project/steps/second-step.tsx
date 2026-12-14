@@ -5,6 +5,7 @@ import { SubmitHandler, useForm } from 'react-hook-form'
 
 import { useCapabilities, useProject } from '../../../../../../middleware/shared/providers/platform-context'
 import { PathIcon } from '../../../../../assets/icons/interface/Path'
+import { i18n } from '../../../../../locales/i18n'
 import { cn } from '../../../../../utils/cn'
 import { NewProjectStore } from '../store'
 import { useCreateProjectSubmit } from '../use-create-project-submit'
@@ -112,7 +113,7 @@ const Step2 = ({ onNext, onPrev, isFinalStep = false, onFinish, onClose }: Step2
         {/* Project Name */}
         <div className='flex flex-col items-center justify-center'>
           <h2 className='mb-2 select-none text-center text-lg font-semibold text-neutral-1000 dark:text-white'>
-            Give a name for the project: *
+            {i18n.t('createProject:wizard.nameQuestion')}
           </h2>
           <div className='relative h-10 w-64'>
             <input
@@ -120,7 +121,7 @@ const Step2 = ({ onNext, onPrev, isFinalStep = false, onFinish, onClose }: Step2
               className={`flex w-64 truncate bg-inherit px-2 py-0 text-sm font-medium leading-tight text-neutral-950 outline-none dark:text-white ${inputStyle}`}
               {...register('name', { required: true })}
               autoFocus
-              placeholder='Project Name'
+              placeholder={i18n.t('createProject:wizard.namePlaceholder')}
             />
           </div>
         </div>
@@ -129,7 +130,7 @@ const Step2 = ({ onNext, onPrev, isFinalStep = false, onFinish, onClose }: Step2
         {capabilities.hasNativeFileDialogs && (
           <div className='flex flex-col items-center'>
             <h2 className='mb-2 select-none text-center text-lg font-semibold text-neutral-1000 dark:text-white'>
-              Choose an empty directory for your project: *
+              {i18n.t('createProject:wizard.directoryQuestion')}
             </h2>
             <div className='relative h-20 w-64'>
               {' '}
@@ -143,7 +144,7 @@ const Step2 = ({ onNext, onPrev, isFinalStep = false, onFinish, onClose }: Step2
                   type='text'
                   id='project-path'
                   className='flex w-full cursor-pointer truncate bg-inherit px-2 py-0 text-sm font-medium leading-tight text-neutral-950 outline-none dark:text-white'
-                  placeholder={path || 'Choose path'}
+                  placeholder={path || i18n.t('createProject:wizard.directoryPlaceholder')}
                   {...register('path')}
                   readOnly
                 />
@@ -166,14 +167,14 @@ const Step2 = ({ onNext, onPrev, isFinalStep = false, onFinish, onClose }: Step2
             )}
             onClick={onPrev}
           >
-            Prev
+            {i18n.t('translation:buttons.prev')}
           </button>
           <button
             type='submit'
             disabled={!isFormValid}
             className={`h-8 w-52 rounded-lg bg-brand text-white ${!isFormValid ? 'cursor-not-allowed opacity-50' : ''}`}
           >
-            {isFinalStep ? 'Create Library' : 'Next'}
+            {isFinalStep ? i18n.t('createProject:wizard.createLibrary') : i18n.t('translation:buttons.next')}
           </button>
         </div>
       </form>

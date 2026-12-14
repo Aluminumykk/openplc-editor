@@ -1,0 +1,13 @@
+{
+  "welcome": "欢迎使用 OpenPLC Editor",
+  "noProjectLoaded": "当前未加载任何项目。请在 URL 中提供项目 ID 以加载项目。",
+  "example": "示例：",
+  "menu": {
+    "newProject": "新建项目",
+    "open": "打开",
+    "openLocalProject": "本地项目…",
+    "openCloudProject": "Autonomy Edge 项目…",
+    "documentation": "文档",
+    "exit": "退出"
+  }
+}

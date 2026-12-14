@@ -11,6 +11,7 @@
  */
 
 import { useProject } from '../../../../../middleware/shared/providers'
+import { i18n } from '../../../../locales/i18n'
 import { useOpenPLCStore } from '../../../../store'
 import { useToast } from '../../[app]/toast/use-toast'
 import { NewProjectStore } from './store'
@@ -52,8 +53,8 @@ export function useCreateProjectSubmit() {
 
       if (!result.success || !result.data) {
         toast({
-          title: 'Cannot create a project!',
-          description: result.error?.description ?? 'Failed to create the project.',
+          title: i18n.t('createProject:errors.createProject.title'),
+          description: result.error?.description ?? i18n.t('createProject:errors.createProject.description'),
           variant: 'fail',
         })
         return
@@ -63,8 +64,8 @@ export function useCreateProjectSubmit() {
       onSuccess()
     } catch (_error) {
       toast({
-        title: 'Cannot create a project!',
-        description: 'Failed to create the project.',
+        title: i18n.t('createProject:errors.createProject.title'),
+        description: i18n.t('createProject:errors.createProject.description'),
         variant: 'fail',
       })
     }

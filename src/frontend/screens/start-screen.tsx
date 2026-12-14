@@ -15,6 +15,7 @@ import DisplayRecentProjects from '../components/_organisms/display-recent-proje
 import { ProjectFilterBar, type ProjectOrder } from '../components/_organisms/project-filter-bar'
 import { StartMainContent } from '../components/_templates/[start]/main-content'
 import { StartSideContent } from '../components/_templates/[start]/side-content'
+import { i18n } from '../locales/i18n'
 import { useOpenPLCStore } from '../store'
 
 /** Public docs on Autonomy Edge; the same page for every environment, so not derived from the API URL. */
@@ -98,14 +99,14 @@ const StartScreen = () => {
       <div className='flex h-full w-full items-center justify-center bg-neutral-950'>
         <div className='flex flex-col items-center gap-6 text-center'>
           <div className='flex flex-col items-center gap-2'>
-            <h1 className='text-2xl font-semibold text-neutral-100'>Welcome to OpenPLC Editor</h1>
+            <h1 className='text-2xl font-semibold text-neutral-100'>{i18n.t('start:welcome')}</h1>
             <p className='max-w-md text-neutral-400'>
-              No project is currently loaded. Please provide a project ID in the URL to load a project.
+              {i18n.t('start:noProjectLoaded')}
             </p>
           </div>
           <div className='rounded-lg border border-neutral-800 bg-neutral-900 p-4'>
             <p className='text-sm text-neutral-500'>
-              Example: <code className='text-brand'>?project_id=your-project-id</code>
+              {i18n.t('start:example')} <code className='text-brand'>?project_id=your-project-id</code>
             </p>
           </div>
         </div>
@@ -119,14 +120,14 @@ const StartScreen = () => {
         <MenuRoot>
           <MenuSection id='1'>
             <MenuItem onClick={() => handleCreateProject()}>
-              <PlusIcon className='stroke-white' /> New Project
+              <PlusIcon className='stroke-white' /> {i18n.t('start:menu.newProject')}
             </MenuItem>
             <PrimitiveDropdown.Root>
               {/* `Button` does not forward a ref, and Radix anchors the menu on the ref; the div is that anchor. */}
               <PrimitiveDropdown.Trigger asChild>
                 <div className='w-fit'>
                   <MenuItem ghosted>
-                    <FolderIcon /> Open
+                    <FolderIcon /> {i18n.t('start:menu.open')}
                   </MenuItem>
                 </div>
               </PrimitiveDropdown.Trigger>
@@ -140,20 +141,20 @@ const StartScreen = () => {
                   onSelect={() => void handleOpenProject()}
                   className='cursor-pointer select-none rounded px-3 py-2 outline-none hover:bg-neutral-50 focus:bg-neutral-100 dark:hover:bg-neutral-800 dark:focus:bg-neutral-800'
                 >
-                  Local project…
+                  {i18n.t('start:menu.openLocalProject')}
                 </PrimitiveDropdown.Item>
                 <PrimitiveDropdown.Item
                   disabled={!canOpenFromCloud}
                   onSelect={() => setOpenCloudOpen(true)}
                   className='cursor-pointer select-none rounded px-3 py-2 outline-none hover:bg-neutral-50 focus:bg-neutral-100 data-[disabled]:cursor-default data-[disabled]:opacity-50 dark:hover:bg-neutral-800 dark:focus:bg-neutral-800'
                 >
-                  Autonomy Edge project…
+                  {i18n.t('start:menu.openCloudProject')}
                 </PrimitiveDropdown.Item>
               </PrimitiveDropdown.Content>
             </PrimitiveDropdown.Root>
             <MenuItem ghosted onClick={handleOpenDocumentation}>
               {/* `shrink-0`: this label is the longest in the menu, and a flex row squeezed the icon to zero width. */}
-              <DocumentationIcon className='shrink-0' /> Documentation
+              <DocumentationIcon className='shrink-0' /> {i18n.t('start:menu.documentation')}
             </MenuItem>
             {/* Above the divider with the actions; the account is not on the way out. */}
             <StartAccountSection />
@@ -163,7 +164,7 @@ const StartScreen = () => {
               <MenuDivider />
               <MenuSection id='2'>
                 <MenuItem onClick={handleExitAppRequest} ghosted>
-                  <StickArrowIcon className='rotate-180 stroke-brand' /> Exit
+                  <StickArrowIcon className='rotate-180 stroke-brand' /> {i18n.t('start:menu.exit')}
                 </MenuItem>
               </MenuSection>
             </>

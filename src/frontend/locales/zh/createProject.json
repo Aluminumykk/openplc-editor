@@ -2,6 +2,23 @@
   "dialog": {
     "title": "为新项目选择一个空目录"
   },
+  "wizard": {
+    "typeQuestion": "您要创建哪种类型的项目？*",
+    "projectType": {
+      "plcProject": "PLC 项目",
+      "library": "库"
+    },
+    "nameQuestion": "为项目命名：*",
+    "namePlaceholder": "项目名称",
+    "directoryQuestion": "为项目选择一个空目录：*",
+    "directoryPlaceholder": "选择路径",
+    "languageQuestion": "选择基础程序的语言：",
+    "languagePlaceholder": "选择语言",
+    "timeQuestion": "定义循环任务的时间：",
+    "intervalTitle": "设置时间间隔",
+    "createProject": "创建项目",
+    "createLibrary": "创建库"
+  },
   "errors": {
     "directoryNotEmpty": {
       "title": "目录不为空",
@@ -10,6 +27,10 @@
     "failedToCreateFile": {
       "title": "创建文件失败",
       "description": "无法创建新项目文件"
+    },
+    "createProject": {
+      "title": "无法创建项目！",
+      "description": "创建项目失败。"
     }
   }
 }

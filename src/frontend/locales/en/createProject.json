@@ -2,6 +2,23 @@
   "dialog": {
     "title": "Choose an empty directory for new project"
   },
+  "wizard": {
+    "typeQuestion": "What type of project will you be working on? *",
+    "projectType": {
+      "plcProject": "PLC Project",
+      "library": "Library"
+    },
+    "nameQuestion": "Give a name for the project: *",
+    "namePlaceholder": "Project Name",
+    "directoryQuestion": "Choose an empty directory for your project: *",
+    "directoryPlaceholder": "Choose path",
+    "languageQuestion": "Choose the language for the base program:",
+    "languagePlaceholder": "Select a language",
+    "timeQuestion": "Define the time for the cyclic task:",
+    "intervalTitle": "Set interval",
+    "createProject": "Create Project",
+    "createLibrary": "Create Library"
+  },
   "errors": {
     "directoryNotEmpty": {
       "title": "Directory is not empty",
@@ -10,6 +27,10 @@
     "failedToCreateFile": {
       "title": "Failed to create file",
       "description": "Unable to create new project files"
+    },
+    "createProject": {
+      "title": "Cannot create a project!",
+      "description": "Failed to create the project."
     }
   }
 }
