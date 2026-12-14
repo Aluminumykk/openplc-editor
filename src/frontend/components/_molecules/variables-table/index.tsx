@@ -3,6 +3,7 @@ import type { MouseEvent, ReactNode } from 'react'
 
 import type { PLCVariable } from '../../../../middleware/shared/ports/types'
 import { usePouSnapshot } from '../../../hooks/use-pou-snapshot'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import { GenericTable } from '../../_atoms/generic-table'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '../../_atoms/select'
@@ -28,7 +29,7 @@ const columnsPrograms = [
     cell: (props) => props.row.index,
   }),
   columnHelper.accessor('name', {
-    header: 'Name',
+    header: () => i18n.t('workspace:variablesTable.name'),
     enableResizing: true,
     size: 300,
     minSize: 150,
@@ -36,12 +37,12 @@ const columnsPrograms = [
     cell: EditableNameCell,
   }),
   columnHelper.accessor('class', {
-    header: 'Class',
+    header: () => i18n.t('workspace:variablesTable.class'),
     enableResizing: true,
     cell: SelectableClassCell,
   }),
   columnHelper.accessor('flag', {
-    header: 'Flags',
+    header: () => i18n.t('workspace:variablesTable.flags'),
     enableResizing: true,
     size: 120,
     minSize: 90,
@@ -49,7 +50,7 @@ const columnsPrograms = [
     cell: SelectableFlagCell,
   }),
   columnHelper.accessor('type', {
-    header: 'Type',
+    header: () => i18n.t('workspace:variablesTable.type'),
     enableResizing: true,
     size: 300,
     minSize: 80,
@@ -57,24 +58,30 @@ const columnsPrograms = [
     cell: SelectableTypeCell,
   }),
   columnHelper.accessor('location', {
-    header: 'Location',
+    header: () => i18n.t('workspace:variablesTable.location'),
     enableResizing: true,
     cell: EditableLocationCell,
   }),
   columnHelper.accessor('initialValue', {
-    header: 'Initial Value',
+    header: () => i18n.t('workspace:variablesTable.initialValue'),
     enableResizing: true,
     cell: EditableInitialValueCell,
   }),
   columnHelper.accessor('documentation', {
-    header: 'Documentation',
+    header: () => i18n.t('workspace:variablesTable.documentation'),
     enableResizing: true,
     size: 468,
     minSize: 198,
     maxSize: 468,
     cell: EditableDocumentationCell,
   }),
-  columnHelper.accessor('debug', { header: 'Debug', size: 64, minSize: 64, maxSize: 64, cell: SelectableDebugCell }),
+  columnHelper.accessor('debug', {
+    header: () => i18n.t('workspace:variablesTable.debug'),
+    size: 64,
+    minSize: 64,
+    maxSize: 64,
+    cell: SelectableDebugCell,
+  }),
 ]
 
 const columns = [
@@ -88,7 +95,7 @@ const columns = [
     cell: (props) => props.row.index,
   }),
   columnHelper.accessor('name', {
-    header: 'Name',
+    header: () => i18n.t('workspace:variablesTable.name'),
     enableResizing: true,
     size: 300,
     minSize: 150,
@@ -96,12 +103,12 @@ const columns = [
     cell: EditableNameCell,
   }),
   columnHelper.accessor('class', {
-    header: 'Class',
+    header: () => i18n.t('workspace:variablesTable.class'),
     enableResizing: true,
     cell: SelectableClassCell,
   }),
   columnHelper.accessor('flag', {
-    header: 'Flags',
+    header: () => i18n.t('workspace:variablesTable.flags'),
     enableResizing: true,
     size: 120,
     minSize: 90,
@@ -109,7 +116,7 @@ const columns = [
     cell: SelectableFlagCell,
   }),
   columnHelper.accessor('type', {
-    header: 'Type',
+    header: () => i18n.t('workspace:variablesTable.type'),
     enableResizing: true,
     size: 300,
     minSize: 80,
@@ -117,19 +124,25 @@ const columns = [
     cell: SelectableTypeCell,
   }),
   columnHelper.accessor('initialValue', {
-    header: 'Initial Value',
+    header: () => i18n.t('workspace:variablesTable.initialValue'),
     enableResizing: true,
     cell: EditableInitialValueCell,
   }),
   columnHelper.accessor('documentation', {
-    header: 'Documentation',
+    header: () => i18n.t('workspace:variablesTable.documentation'),
     enableResizing: true,
     size: 568,
     minSize: 198,
     maxSize: 568,
     cell: EditableDocumentationCell,
   }),
-  columnHelper.accessor('debug', { header: 'Debug', size: 64, minSize: 64, maxSize: 64, cell: SelectableDebugCell }),
+  columnHelper.accessor('debug', {
+    header: () => i18n.t('workspace:variablesTable.debug'),
+    size: 64,
+    minSize: 64,
+    maxSize: 64,
+    cell: SelectableDebugCell,
+  }),
 ]
 
 type PLCVariablesTableProps = {
@@ -158,15 +171,15 @@ function ReturnTypeRow({
   row: NonNullable<PLCVariablesTableProps['returnRow']>
 }) {
   return (
-    <TableRow aria-label='Return type row' className='h-8 italic'>
+    <TableRow aria-label={i18n.t('workspace:variablesTable.returnTypeRow')} className='h-8 italic'>
       {columnIds.map((id) => (
         <TableCell key={id} className={id === 'name' ? 'text-left' : undefined}>
           {id === 'name' && <span className='px-2'>{row.name}</span>}
-          {id === 'class' && 'return'}
+          {id === 'class' && i18n.t('workspace:variablesTable.returnType')}
           {id === 'type' && (
             <Select value={row.type} onValueChange={row.onChange} disabled={row.disabled}>
               <SelectTrigger
-                aria-label='Return type'
+                aria-label={i18n.t('workspace:variablesTable.returnTypeAria')}
                 placeholder={row.type}
                 className='flex h-full w-full cursor-pointer items-center justify-center p-2 font-caption text-xs font-normal not-italic text-neutral-700 outline-none disabled:cursor-not-allowed dark:text-neutral-500'
               />
@@ -232,15 +245,15 @@ const VariablesTable = ({
       trailingRow={
         onAddVariable
           ? (columnCount) => (
-              <TableRow aria-label='Add variable row' className='h-8'>
+              <TableRow aria-label={i18n.t('workspace:variablesTable.addVariableRow')} className='h-8'>
                 <TableCell colSpan={columnCount} className='text-left'>
                   <button
-                    aria-label='Add variable'
+                    aria-label={i18n.t('workspace:variablesTable.addVariableAria')}
                     disabled={addDisabled}
                     onClick={onAddVariable}
                     className='w-full px-3 text-left text-neutral-500 hover:text-brand disabled:cursor-not-allowed disabled:opacity-50'
                   >
-                    + Add variable
+                    {i18n.t('workspace:variablesTable.addVariable')}
                   </button>
                 </TableCell>
               </TableRow>

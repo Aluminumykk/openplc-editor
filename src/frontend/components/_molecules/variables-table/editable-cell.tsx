@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PLCVariable } from '../../../../middleware/shared/ports/types'
 import { useIsEditingLocked } from '../../../hooks/use-editing-lock'
 import { pinSelectors, remoteDeviceSelectors, vendorIoSelectors } from '../../../hooks/use-store-selectors'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import { ProjectResponse } from '../../../store/slices/project'
 import { cn } from '../../../utils/cn'
@@ -115,8 +116,8 @@ const EditableNameCell = ({
 
     if (!matchingGlobalVar) {
       toast({
-        title: 'Error',
-        description: `Global variable '${selectedName}' not found`,
+        title: i18n.t('workspace:variablesTable.errorTitle'),
+        description: i18n.t('workspace:variablesTable.globalVarNotFound', { name: selectedName }),
         variant: 'fail',
       })
       return
@@ -133,8 +134,8 @@ const EditableNameCell = ({
 
     if (!typeRes?.ok) {
       toast({
-        title: 'Warning',
-        description: 'Variable name updated but type could not be auto-filled',
+        title: i18n.t('workspace:variablesTable.warningTitle'),
+        description: i18n.t('workspace:variablesTable.typeAutofillWarning'),
         variant: 'fail',
       })
     }
@@ -154,14 +155,14 @@ const EditableNameCell = ({
 
     const [isNameLegal, reason] = isLegalIdentifier(newName)
     if (isNameLegal === false) {
-      toast({ title: 'Error', description: `'${newName}' ${reason}`, variant: 'fail' })
+      toast({ title: i18n.t('workspace:variablesTable.errorTitle'), description: `'${newName}' ${reason}`, variant: 'fail' })
       setCellValue(oldName)
       setIsEditing(false)
       return
     }
 
     if (!variable) {
-      toast({ title: 'Error', description: 'Variable not found', variant: 'fail' })
+      toast({ title: i18n.t('workspace:variablesTable.errorTitle'), description: i18n.t('workspace:variablesTable.variableNotFound'), variant: 'fail' })
       setCellValue(oldName)
       setIsEditing(false)
       return
@@ -172,8 +173,8 @@ const EditableNameCell = ({
 
       if (!matchingGlobalVar) {
         toast({
-          title: 'Error',
-          description: `External variable '${newName}' must reference an existing global variable`,
+          title: i18n.t('workspace:variablesTable.errorTitle'),
+          description: i18n.t('workspace:variablesTable.externalMustReference', { name: newName }),
           variant: 'fail',
         })
         setCellValue(oldName)
@@ -187,8 +188,11 @@ const EditableNameCell = ({
 
       if (!typeMatches) {
         toast({
-          title: 'Error',
-          description: `Type mismatch: external variable type must match global variable '${matchingGlobalVar.name}' (${matchingGlobalVar.type.value})`,
+          title: i18n.t('workspace:variablesTable.errorTitle'),
+          description: i18n.t('workspace:variablesTable.typeMismatch', {
+            name: matchingGlobalVar.name,
+            type: matchingGlobalVar.type.value,
+          }),
           variant: 'fail',
         })
         setCellValue(oldName)

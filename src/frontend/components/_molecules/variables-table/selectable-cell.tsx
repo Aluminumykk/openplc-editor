@@ -7,6 +7,7 @@ import type { PLCVariable, VariableClass } from '../../../../middleware/shared/p
 import { ArrowIcon } from '../../../assets/icons/interface/Arrow'
 import { DebuggerIcon } from '../../../assets/icons/interface/Debugger'
 import { useIsEditingLocked } from '../../../hooks/use-editing-lock'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore, useOpenPLCStoreApi } from '../../../store'
 import { TypeChangeValidationResult, validateTypeChange } from '../../../store/slices/project/validation/type-change'
 import { cn } from '../../../utils/cn'
@@ -254,7 +255,7 @@ const SelectableTypeCell = ({
                         <div className='sticky top-0 z-10 bg-white p-2 dark:bg-neutral-950'>
                           <InputWithRef
                             type='text'
-                            placeholder='Search...'
+                            placeholder={i18n.t('workspace:variablesTable.searchPlaceholder')}
                             className='w-full rounded-md border border-neutral-200 px-2 py-1 text-xs text-neutral-700 outline-none dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-500'
                             value={filterText}
                             onChange={(e) =>
@@ -298,7 +299,7 @@ const SelectableTypeCell = ({
                 }}
                 className='flex h-8 w-full cursor-pointer items-center justify-center py-1 outline-none hover:bg-neutral-100 data-[state=open]:bg-neutral-100 dark:hover:bg-neutral-900 data-[state=open]:dark:bg-neutral-900'
               >
-                <span className='font-caption text-xs font-normal text-neutral-700 dark:text-neutral-500'>Array</span>
+                <span className='font-caption text-xs font-normal text-neutral-700 dark:text-neutral-500'>{i18n.t('workspace:variablesTable.array')}</span>
               </PrimitiveDropdown.Item>
 
               {availableLibraryTypes.map((scope) => {
@@ -321,7 +322,7 @@ const SelectableTypeCell = ({
                         <div className='sticky top-0 z-10 bg-white p-2 dark:bg-neutral-950'>
                           <InputWithRef
                             type='text'
-                            placeholder='Search...'
+                            placeholder={i18n.t('workspace:variablesTable.searchPlaceholder')}
                             className='w-full rounded-md border border-neutral-200 px-2 py-1 text-xs text-neutral-700 outline-none dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-500'
                             value={libraryFilter}
                             onChange={(e) => setLibraryFilter(e.target.value)}
@@ -465,7 +466,7 @@ const SelectableDebugCell = ({ getValue, row: { index }, column: { id }, table }
 
   return (
     <button
-      aria-label='Toggle debug for this variable'
+      aria-label={i18n.t('workspace:variablesTable.toggleDebug')}
       className='flex h-full w-full cursor-pointer items-center justify-center'
       onClick={onClick}
     >

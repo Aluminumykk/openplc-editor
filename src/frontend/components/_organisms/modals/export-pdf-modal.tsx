@@ -17,6 +17,7 @@ import type { ProjectPort } from '../../../../middleware/shared/ports/project-po
 import { type PLCPou, projectCapabilities } from '../../../../middleware/shared/ports/types'
 import { useProject } from '../../../../middleware/shared/providers'
 import { MagnifierIcon } from '../../../assets/icons/interface/Magnifier'
+import { i18n } from '../../../locales/i18n'
 import { executeExportPdf, renderPrintPdf } from '../../../services/print-actions'
 import { useOpenPLCStore, useOpenPLCStoreApi } from '../../../store'
 import { cn } from '../../../utils/cn'
@@ -139,7 +140,7 @@ const PdfPageCanvas = ({
       .catch((err: unknown) => {
         if (cancelled) return
         console.error(`[print] pdf.js failed to render page ${pageNumber}:`, err)
-        setError(err instanceof Error ? err.message : 'Failed to render this page.')
+        setError(err instanceof Error ? err.message : i18n.t('workspace:modals.exportPdf.renderPageFailed'))
       })
 
     return () => {
@@ -294,7 +295,7 @@ const PdfPreviewViewer = ({
           console.error('[print] pdf.js failed to open the rendered PDF:', err)
           setDocState({
             status: 'error',
-            error: err instanceof Error ? err.message : 'Failed to open the rendered PDF.',
+            error: err instanceof Error ? err.message : i18n.t('workspace:modals.exportPdf.openPdfFailed'),
           })
         })
     })
@@ -351,7 +352,7 @@ const PdfPreviewViewer = ({
           <div className='absolute bottom-3 left-3 flex items-center gap-1 rounded-full bg-neutral-950/80 px-1 py-1 text-xs text-white shadow-lg'>
             <button
               type='button'
-              aria-label='Previous page'
+              aria-label={i18n.t('workspace:modals.exportPdf.prevPage')}
               onClick={() => goToAdjacentRow(-1)}
               disabled={currentPage <= 1}
               className='flex h-6 w-6 items-center justify-center rounded-full hover:bg-white/20 disabled:opacity-40'
@@ -359,11 +360,11 @@ const PdfPreviewViewer = ({
               ‹
             </button>
             <span className='px-2'>
-              Page {currentPage} of {docState.numPages}
+              {i18n.t('workspace:modals.exportPdf.pageOf', { current: currentPage, total: docState.numPages })}
             </span>
             <button
               type='button'
-              aria-label='Next page'
+              aria-label={i18n.t('workspace:modals.exportPdf.nextPage')}
               onClick={() => goToAdjacentRow(1)}
               disabled={currentPage >= docState.numPages}
               className='flex h-6 w-6 items-center justify-center rounded-full hover:bg-white/20 disabled:opacity-40'
@@ -377,7 +378,7 @@ const PdfPreviewViewer = ({
           <div className='absolute bottom-3 right-3 flex items-center gap-1 rounded-full bg-neutral-950/80 px-1 py-1 text-xs text-white shadow-lg'>
             <button
               type='button'
-              aria-label='Zoom out'
+              aria-label={i18n.t('workspace:modals.exportPdf.zoomOut')}
               onClick={zoomOut}
               disabled={zoom <= ZOOM_MIN}
               className='flex h-6 w-6 items-center justify-center rounded-full hover:bg-white/20 disabled:opacity-40'
@@ -386,7 +387,7 @@ const PdfPreviewViewer = ({
             </button>
             <button
               type='button'
-              aria-label='Reset zoom'
+              aria-label={i18n.t('workspace:modals.exportPdf.resetZoom')}
               onClick={() => setZoom(1)}
               className='flex items-center gap-1 rounded-full px-2 py-1 hover:bg-white/20'
             >
@@ -395,7 +396,7 @@ const PdfPreviewViewer = ({
             </button>
             <button
               type='button'
-              aria-label='Zoom in'
+              aria-label={i18n.t('workspace:modals.exportPdf.zoomIn')}
               onClick={zoomIn}
               disabled={zoom >= ZOOM_MAX}
               className='flex h-6 w-6 items-center justify-center rounded-full hover:bg-white/20 disabled:opacity-40'
@@ -494,7 +495,7 @@ const ExportPdfModal = () => {
   return (
     <Modal open={isOpen} onOpenChange={(open) => !open && close()}>
       <ModalContent className='flex h-[92vh] w-[92vw] select-none flex-col rounded-lg p-6'>
-        <ModalTitle className='mb-4 text-xl font-semibold'>Export to PDF</ModalTitle>
+        <ModalTitle className='mb-4 text-xl font-semibold'>{i18n.t('workspace:modals.exportPdf.title')}</ModalTitle>
 
         {step === 'select' && (
           <div className='flex min-h-0 flex-1 flex-col gap-3'>
@@ -511,32 +512,32 @@ const ExportPdfModal = () => {
                     allSelected ? printActions.clearPouSelection() : printActions.selectAllPous(allNames)
                   }
                 />
-                Select all
+                {i18n.t('workspace:modals.exportPdf.selectAll')}
               </label>
               <span className='text-sm text-neutral-600 dark:text-neutral-400'>
-                {selectedCount} of {allNames.length} selected
+                {i18n.t('workspace:modals.exportPdf.selectedCount', { selected: selectedCount, total: allNames.length })}
               </span>
             </div>
 
             <div className='min-h-0 flex-1 overflow-auto rounded-md border border-neutral-200 dark:border-neutral-800'>
               {allNames.length === 0 ? (
-                <p className='p-4 text-sm text-neutral-500'>No printable POUs in this project.</p>
+                <p className='p-4 text-sm text-neutral-500'>{i18n.t('workspace:modals.exportPdf.noPrintable')}</p>
               ) : (
                 <>
                   <PouGroup
-                    title='Functions'
+                    title={i18n.t('workspace:modals.exportPdf.functions')}
                     pous={functions}
                     selected={print.selectedPouNames}
                     onToggle={printActions.togglePou}
                   />
                   <PouGroup
-                    title='Function Blocks'
+                    title={i18n.t('workspace:modals.exportPdf.functionBlocks')}
                     pous={functionBlocks}
                     selected={print.selectedPouNames}
                     onToggle={printActions.togglePou}
                   />
                   <PouGroup
-                    title='Programs'
+                    title={i18n.t('workspace:modals.exportPdf.programs')}
                     pous={programs}
                     selected={print.selectedPouNames}
                     onToggle={printActions.togglePou}
@@ -551,7 +552,9 @@ const ExportPdfModal = () => {
           <div className='flex min-h-0 flex-1 flex-col gap-4 overflow-auto'>
             {selectedCount >= 2 && (
               <fieldset className='flex flex-col gap-1'>
-                <legend className='text-sm font-medium text-neutral-850 dark:text-neutral-300'>Page sharing</legend>
+                <legend className='text-sm font-medium text-neutral-850 dark:text-neutral-300'>
+                  {i18n.t('workspace:modals.exportPdf.pageSharing')}
+                </legend>
                 <label className='flex items-center gap-2 text-sm text-neutral-850 dark:text-neutral-300'>
                   <input
                     type='radio'
@@ -559,7 +562,7 @@ const ExportPdfModal = () => {
                     checked={print.pagePolicy === 'new-page-per-pou'}
                     onChange={() => printActions.setPagePolicy('new-page-per-pou')}
                   />
-                  Start each POU on a new page
+                  {i18n.t('workspace:modals.exportPdf.newPagePerPou')}
                 </label>
                 <label className='flex items-center gap-2 text-sm text-neutral-850 dark:text-neutral-300'>
                   <input
@@ -568,7 +571,7 @@ const ExportPdfModal = () => {
                     checked={print.pagePolicy === 'may-share-page'}
                     onChange={() => printActions.setPagePolicy('may-share-page')}
                   />
-                  Let short POUs share a page
+                  {i18n.t('workspace:modals.exportPdf.sharePage')}
                 </label>
               </fieldset>
             )}
@@ -580,7 +583,7 @@ const ExportPdfModal = () => {
           <div className='flex min-h-0 flex-1 flex-col gap-2'>
             {renderState.status === 'loading' && (
               <div className='flex flex-1 items-center justify-center text-sm text-neutral-600 dark:text-neutral-400'>
-                Rendering preview…
+                {i18n.t('workspace:modals.exportPdf.rendering')}
               </div>
             )}
             {renderState.status === 'error' && (
@@ -600,18 +603,18 @@ const ExportPdfModal = () => {
 
         {step === 'exporting' && (
           <div className='flex flex-1 items-center justify-center text-sm text-neutral-600 dark:text-neutral-400'>
-            Exporting…
+            {i18n.t('workspace:modals.exportPdf.exporting')}
           </div>
         )}
 
         <div className='mt-4 flex items-center justify-between gap-3'>
           <div className='flex gap-3'>
             <button type='button' onClick={close} disabled={step === 'exporting'} className={SECONDARY_BUTTON}>
-              Cancel
+              {i18n.t('translation:buttons.cancel')}
             </button>
             {(step === 'options' || step === 'preview') && (
               <button type='button' onClick={handleBack} className={SECONDARY_BUTTON}>
-                Back
+                {i18n.t('workspace:modals.exportPdf.back')}
               </button>
             )}
           </div>
@@ -622,12 +625,12 @@ const ExportPdfModal = () => {
               disabled={selectedCount === 0}
               className={PRIMARY_BUTTON}
             >
-              Next
+              {i18n.t('translation:buttons.next')}
             </button>
           )}
           {step === 'options' && (
             <button type='button' onClick={() => setStep('preview')} className={PRIMARY_BUTTON}>
-              Next
+              {i18n.t('translation:buttons.next')}
             </button>
           )}
           {step === 'preview' && (
@@ -637,7 +640,7 @@ const ExportPdfModal = () => {
               disabled={renderState.status !== 'ready'}
               className={PRIMARY_BUTTON}
             >
-              Export
+              {i18n.t('workspace:modals.exportPdf.export')}
             </button>
           )}
         </div>
