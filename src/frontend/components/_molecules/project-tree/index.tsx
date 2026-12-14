@@ -34,6 +34,7 @@ import { SFCIcon } from '../../../assets/icons/project/SFC'
 import { STIcon } from '../../../assets/icons/project/ST'
 import { StructureIcon } from '../../../assets/icons/project/Structure'
 import { UsersIcon } from '../../../assets/icons/project/Users'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore, useOpenPLCStoreApi } from '../../../store'
 import { elementNameCollision, type NamedElementKind } from '../../../store/slices/shared/name-collision'
 import { WorkspaceProjectTreeLeafType } from '../../../store/slices/workspace/types'
@@ -43,6 +44,9 @@ import { HighlightedText } from '../../_atoms/highlighted-text'
 import { toast } from '../../_features/[app]/toast/use-toast'
 
 const pousAllLanguages = ['il', 'st', 'python', 'cpp', 'ld', 'sfc', 'fbd'] as const
+
+type TreeActionLabelKey = 'workspace:tree.action.rename' | 'workspace:tree.action.duplicate' | 'workspace:tree.action.delete'
+type TreePopoverOption = { name: TreeActionLabelKey; onClick: () => void; icon: ReactNode }
 
 type IProjectTreeRootProps = ComponentPropsWithoutRef<'ul'> & {
   label: string
@@ -105,20 +109,28 @@ type ProjectTreeBranchProps = ComponentPropsWithoutRef<'li'> & {
 }
 
 const BranchSources = {
-  'data-type': { BranchIcon: DataTypeIcon, label: 'Data Types' },
+  'data-type': { BranchIcon: DataTypeIcon, label: 'Data Types', labelKey: 'workspace:tree.branch.dataTypes' },
   // CODESYS groups Global Variable Lists under their own tree node; the lists inside are
   // named by the user (`GVL` by default), which is also the name their members are
   // qualified with in code.
-  'global-variable-list': { BranchIcon: GlobalVariableListIcon, label: 'Global Variables' },
-  function: { BranchIcon: FunctionIcon, label: 'Functions' },
-  'function-block': { BranchIcon: FunctionBlockIcon, label: 'Function Blocks' },
-  program: { BranchIcon: ProgramIcon, label: 'Programs' },
-  resource: { BranchIcon: ResourceIcon, label: 'Resource' },
-  device: { BranchIcon: DeviceIcon, label: 'Device' },
-  server: { BranchIcon: ServerIcon, label: 'Servers' },
-  'remote-device': { BranchIcon: RemoteDeviceIcon, label: 'Remote Devices' },
-  hmi: { BranchIcon: HmiScreenIcon, label: 'HMI' },
-}
+  'global-variable-list': {
+    BranchIcon: GlobalVariableListIcon,
+    label: 'Global Variables',
+    labelKey: 'workspace:tree.branch.globalVariables',
+  },
+  function: { BranchIcon: FunctionIcon, label: 'Functions', labelKey: 'workspace:tree.branch.functions' },
+  'function-block': {
+    BranchIcon: FunctionBlockIcon,
+    label: 'Function Blocks',
+    labelKey: 'workspace:tree.branch.functionBlocks',
+  },
+  program: { BranchIcon: ProgramIcon, label: 'Programs', labelKey: 'workspace:tree.branch.programs' },
+  resource: { BranchIcon: ResourceIcon, label: 'Resource', labelKey: 'workspace:tree.branch.resource' },
+  device: { BranchIcon: DeviceIcon, label: 'Device', labelKey: 'workspace:tree.branch.device' },
+  server: { BranchIcon: ServerIcon, label: 'Servers', labelKey: 'workspace:tree.branch.servers' },
+  'remote-device': { BranchIcon: RemoteDeviceIcon, label: 'Remote Devices', labelKey: 'workspace:tree.branch.remoteDevices' },
+  hmi: { BranchIcon: HmiScreenIcon, label: 'HMI', labelKey: 'workspace:tree.branch.hmi' },
+} as const
 const ProjectTreeBranch = ({ branchTarget, children, ...res }: ProjectTreeBranchProps) => {
   const {
     project: {
@@ -127,7 +139,7 @@ const ProjectTreeBranch = ({ branchTarget, children, ...res }: ProjectTreeBranch
     fileActions: { getFile },
   } = useOpenPLCStore()
   const [branchIsOpen, setBranchIsOpen] = useState(false)
-  const { BranchIcon, label } = BranchSources[branchTarget]
+  const { BranchIcon, label, labelKey } = BranchSources[branchTarget]
   const handleBranchVisibility = useCallback(() => setBranchIsOpen(!branchIsOpen), [branchIsOpen])
   const hasAssociatedPou =
     pous.some((pou) => pou.pouType === branchTarget) ||
@@ -168,7 +180,7 @@ const ProjectTreeBranch = ({ branchTarget, children, ...res }: ProjectTreeBranch
             isUnsaved(associatedFile) && 'italic',
           )}
         >
-          {handleLabel(label) || ''}
+          {handleLabel(i18n.t(labelKey)) || ''}
         </span>
       </div>
 
@@ -195,11 +207,11 @@ type IProjectTreeNestedBranchProps = ComponentPropsWithoutRef<'li'> & {
 }
 
 const NestedBranchSources = {
-  array: { BranchIcon: ArrayIcon, label: 'Arrays' },
-  enumerated: { BranchIcon: EnumIcon, label: 'Enums' },
-  structure: { BranchIcon: StructureIcon, label: 'Structures' },
-  configuration: { BranchIcon: ConfigIcon, label: 'Configurations' },
-}
+  array: { BranchIcon: ArrayIcon, label: 'Arrays', labelKey: 'workspace:tree.nested.arrays' },
+  enumerated: { BranchIcon: EnumIcon, label: 'Enums', labelKey: 'workspace:tree.nested.enums' },
+  structure: { BranchIcon: StructureIcon, label: 'Structures', labelKey: 'workspace:tree.nested.structures' },
+  configuration: { BranchIcon: ConfigIcon, label: 'Configurations', labelKey: 'workspace:tree.nested.configurations' },
+} as const
 const ProjectTreeNestedBranch = ({ nestedBranchTarget, children, ...res }: IProjectTreeNestedBranchProps) => {
   const {
     project: {
@@ -208,7 +220,7 @@ const ProjectTreeNestedBranch = ({ nestedBranchTarget, children, ...res }: IProj
   } = useOpenPLCStore()
 
   const [branchIsOpen, setBranchIsOpen] = useState<boolean>(false)
-  const { BranchIcon, label } = NestedBranchSources[nestedBranchTarget]
+  const { BranchIcon, labelKey } = NestedBranchSources[nestedBranchTarget]
   const handleBranchVisibility = useCallback(() => setBranchIsOpen(!branchIsOpen), [branchIsOpen])
   const hasAssociatedDataType = dataTypes.some((dataType) => dataType?.derivation === nestedBranchTarget)
   useEffect(() => setBranchIsOpen(hasAssociatedDataType), [hasAssociatedDataType])
@@ -236,7 +248,7 @@ const ProjectTreeNestedBranch = ({ nestedBranchTarget, children, ...res }: IProj
             branchIsOpen && 'font-medium text-neutral-1000 dark:text-white',
           )}
         >
-          {label || ''}
+          {i18n.t(labelKey)}
         </span>
       </div>
 
@@ -311,7 +323,11 @@ const ProjectTreeExpandableLeaf = ({
     const res = renameRemoteDevice(label, renamed)
     if (!res.ok) {
       setNewLabel(label || '')
-      toast({ title: 'Rename failed', description: res.message ?? `"${label}" could not be renamed.`, variant: 'fail' })
+      toast({
+        title: i18n.t('workspace:tree.renameFailed'),
+        description: res.message ?? i18n.t('workspace:tree.renameFailedDesc', { label }),
+        variant: 'fail',
+      })
       return
     }
     // Soft, unsaved change: renameElement flags the workspace dirty; the rename
@@ -329,15 +345,15 @@ const ProjectTreeExpandableLeaf = ({
     }
   }, [inputNameRef, isEditing])
 
-  const popoverOptions = useMemo(
+  const popoverOptions = useMemo<TreePopoverOption[]>(
     () => [
       {
-        name: 'Rename',
+        name: 'workspace:tree.action.rename',
         onClick: () => setIsEditing(true),
         icon: <PencilIcon className='h-4 w-4 stroke-brand dark:stroke-brand-light' />,
       },
       {
-        name: 'Delete',
+        name: 'workspace:tree.action.delete',
         onClick: () => handleDeleteFile(),
         icon: <CloseIcon className='h-4 w-4 stroke-brand dark:stroke-brand-light' />,
       },
@@ -439,7 +455,7 @@ const ProjectTreeExpandableLeaf = ({
                   }}
                 >
                   {option.icon}
-                  <p>{option.name}</p>
+                  <p>{i18n.t(option.name)}</p>
                 </div>
               ))}
             </Popover.Content>
@@ -597,8 +613,8 @@ const ProjectTreeLeaf = ({
   const handleLeafSelection = () => {
     if (!label) {
       toast({
-        title: 'Error',
-        description: 'Pou or datatype label is required to select.',
+        title: i18n.t('workspace:tree.errorTitle'),
+        description: i18n.t('workspace:tree.selectLabelRequired'),
         variant: 'fail',
       })
       return
@@ -627,8 +643,8 @@ const ProjectTreeLeaf = ({
       !hmiKind
     ) {
       toast({
-        title: 'Error',
-        description: 'Only POU, datatype, global variable list, server, remote device or HMI files can be renamed.',
+        title: i18n.t('workspace:tree.errorTitle'),
+        description: i18n.t('workspace:tree.renameUnsupported'),
         variant: 'fail',
       })
       return
@@ -636,8 +652,8 @@ const ProjectTreeLeaf = ({
 
     if (!newLabel || !label) {
       toast({
-        title: 'Error',
-        description: 'Label is required to rename.',
+        title: i18n.t('workspace:tree.errorTitle'),
+        description: i18n.t('workspace:tree.renameLabelRequired'),
         variant: 'fail',
       })
       return
@@ -654,8 +670,8 @@ const ProjectTreeLeaf = ({
       setNewLabel(label || '')
       if (res.cancelled) return
       toast({
-        title: 'Rename failed',
-        description: res.message ?? `"${label}" could not be renamed.`,
+        title: i18n.t('workspace:tree.renameFailed'),
+        description: res.message ?? i18n.t('workspace:tree.renameFailedDesc', { label }),
         variant: 'fail',
       })
     }
@@ -748,8 +764,8 @@ const ProjectTreeLeaf = ({
   const handleDuplicateFile = () => {
     if (!isAPou && !isDatatype && !isGlobalVariableList && !isServer && !isRemoteDevice && !hmiKind) {
       toast({
-        title: 'Error',
-        description: 'Only POU, datatype, global variable list, server, remote device or HMI files can be duplicated.',
+        title: i18n.t('workspace:tree.errorTitle'),
+        description: i18n.t('workspace:tree.duplicateUnsupported'),
         variant: 'fail',
       })
       return
@@ -757,8 +773,8 @@ const ProjectTreeLeaf = ({
 
     if (!label) {
       toast({
-        title: 'Error',
-        description: 'Label is required to duplicate.',
+        title: i18n.t('workspace:tree.errorTitle'),
+        description: i18n.t('workspace:tree.duplicateLabelRequired'),
         variant: 'fail',
       })
       return
@@ -781,8 +797,8 @@ const ProjectTreeLeaf = ({
 
     if (!duplicated.ok) {
       toast({
-        title: 'Duplicate failed',
-        description: duplicated.message ?? `"${label}" could not be duplicated.`,
+        title: i18n.t('workspace:tree.duplicateFailed'),
+        description: duplicated.message ?? i18n.t('workspace:tree.duplicateFailedDesc', { label }),
         variant: 'fail',
       })
     }
@@ -800,8 +816,8 @@ const ProjectTreeLeaf = ({
       !hmiKind
     ) {
       toast({
-        title: 'Error',
-        description: 'Only POU, datatype, global variable list, server, remote device or HMI files can be deleted.',
+        title: i18n.t('workspace:tree.errorTitle'),
+        description: i18n.t('workspace:tree.deleteUnsupported'),
         variant: 'fail',
       })
       return
@@ -809,8 +825,8 @@ const ProjectTreeLeaf = ({
 
     if (!label) {
       toast({
-        title: 'Error',
-        description: 'Label is required to delete.',
+        title: i18n.t('workspace:tree.errorTitle'),
+        description: i18n.t('workspace:tree.deleteLabelRequired'),
         variant: 'fail',
       })
       return
@@ -860,24 +876,24 @@ const ProjectTreeLeaf = ({
   }
 
   const handleLabel = useCallback((label: string | undefined) => unsavedLabel(label, associatedFile), [associatedFile])
-  const popoverOptions = useMemo(() => {
+  const popoverOptions = useMemo<TreePopoverOption[]>(() => {
     return [
       {
-        name: 'Rename',
+        name: 'workspace:tree.action.rename',
         onClick: () => {
           setIsEditing(true)
         },
         icon: <PencilIcon className='h-4 w-4 stroke-brand dark:stroke-brand-light' />,
       },
       {
-        name: 'Duplicate',
+        name: 'workspace:tree.action.duplicate',
         onClick: () => {
           void handleDuplicateFile()
         },
         icon: <DuplicateIcon className='h-4 w-4 stroke-brand dark:stroke-brand-light' />,
       },
       {
-        name: 'Delete',
+        name: 'workspace:tree.action.delete',
         onClick: () => {
           handleDeleteFile()
         },
@@ -986,7 +1002,7 @@ const ProjectTreeLeaf = ({
                   }}
                 >
                   {option.icon}
-                  <p>{option.name}</p>
+                  <p>{i18n.t(option.name)}</p>
                 </div>
               ))}
             </Popover.Content>

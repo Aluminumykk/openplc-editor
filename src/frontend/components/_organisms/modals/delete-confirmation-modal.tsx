@@ -1,5 +1,6 @@
 import { WarningIcon } from '../../../assets/icons/interface/Warning'
 import { useIsEditingLocked } from '../../../hooks/use-editing-lock'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import type { RungLadderState } from '../../../store/slices/ladder'
 import { getFunctionBlockVariablesToCleanup } from '../../../utils/graphical/get-function-block-variables-to-cleanup'
@@ -145,8 +146,8 @@ const ConfirmDeleteElementModal = ({ rung, isOpen, ...rest }: ConfirmDeleteEleme
     removeRung(editorName, rung.id)
 
     toast({
-      title: 'Rung deleted success!',
-      description: 'Your rung was successfully deleted.',
+      title: i18n.t('workspace:modals.delete.rungDeletedTitle'),
+      description: i18n.t('workspace:modals.delete.rungDeletedDesc'),
       variant: 'default',
     })
   }
@@ -178,16 +179,16 @@ const ConfirmDeleteElementModal = ({ rung, isOpen, ...rest }: ConfirmDeleteEleme
         case 'pou':
           deletePouAction(name)
           toast({
-            title: 'POU deleted success!',
-            description: `POU "${name}" was successfully deleted.`,
+            title: i18n.t('workspace:modals.delete.pouDeletedTitle'),
+            description: i18n.t('workspace:modals.delete.pouDeletedDesc', { name }),
             variant: 'default',
           })
           break
         case 'datatype':
           deleteDatatypeAction(name)
           toast({
-            title: 'Datatype deleted success!',
-            description: `Datatype "${name}" was successfully deleted.`,
+            title: i18n.t('workspace:modals.delete.datatypeDeletedTitle'),
+            description: i18n.t('workspace:modals.delete.datatypeDeletedDesc', { name }),
             variant: 'default',
           })
           // Datatypes live inside project.json — they ride along the next
@@ -196,24 +197,24 @@ const ConfirmDeleteElementModal = ({ rung, isOpen, ...rest }: ConfirmDeleteEleme
         case 'global-variable-list':
           deleteGlobalVariableListAction(name)
           toast({
-            title: 'Global variable list deleted!',
-            description: `"${name}" was successfully deleted.`,
+            title: i18n.t('workspace:modals.delete.gvlDeletedTitle'),
+            description: i18n.t('workspace:modals.delete.gvlDeletedDesc', { name }),
             variant: 'default',
           })
           break
         case 'server':
           deleteServerAction(name)
           toast({
-            title: 'Server deleted success!',
-            description: `Server "${name}" was successfully deleted.`,
+            title: i18n.t('workspace:modals.delete.serverDeletedTitle'),
+            description: i18n.t('workspace:modals.delete.serverDeletedDesc', { name }),
             variant: 'default',
           })
           break
         case 'remote-device':
           deleteRemoteDeviceAction(name)
           toast({
-            title: 'Remote device deleted success!',
-            description: `Remote device "${name}" was successfully deleted.`,
+            title: i18n.t('workspace:modals.delete.remoteDeviceDeletedTitle'),
+            description: i18n.t('workspace:modals.delete.remoteDeviceDeletedDesc', { name }),
             variant: 'default',
           })
           break
@@ -221,8 +222,11 @@ const ConfirmDeleteElementModal = ({ rung, isOpen, ...rest }: ConfirmDeleteEleme
         case 'hmi-widget':
           deleteHmiAction(elementType === 'hmi-screen' ? 'screen' : 'widget', name)
           toast({
-            title: elementType === 'hmi-screen' ? 'Screen deleted' : 'Widget block deleted',
-            description: `"${name}" was deleted. References to it are reported by the next build.`,
+            title:
+              elementType === 'hmi-screen'
+                ? i18n.t('workspace:modals.delete.hmiScreenDeletedTitle')
+                : i18n.t('workspace:modals.delete.hmiWidgetDeletedTitle'),
+            description: i18n.t('workspace:modals.delete.hmiDeletedDesc', { name }),
             variant: 'default',
           })
           break
@@ -231,8 +235,8 @@ const ConfirmDeleteElementModal = ({ rung, isOpen, ...rest }: ConfirmDeleteEleme
       }
     } catch (_error) {
       toast({
-        title: 'Error deleting element',
-        description: 'An error occurred while deleting the element. Please try again.',
+        title: i18n.t('workspace:modals.delete.errorTitle'),
+        description: i18n.t('workspace:modals.delete.errorDesc'),
         variant: 'fail',
       })
     }
@@ -264,7 +268,7 @@ const ConfirmDeleteElementModal = ({ rung, isOpen, ...rest }: ConfirmDeleteEleme
           <WarningIcon className='mr-2 mt-2 h-[73px] w-[73px]' />
           <div>
             <p className='text-m w-full text-center font-bold text-gray-600 dark:text-neutral-100'>
-              Are you sure you want to delete this item?
+              {i18n.t('workspace:modals.delete.confirmTitle')}
             </p>
           </div>
           <div className='flex w-[200px] flex-col gap-1 space-y-2 text-sm'>
@@ -272,13 +276,13 @@ const ConfirmDeleteElementModal = ({ rung, isOpen, ...rest }: ConfirmDeleteEleme
               onClick={handleDeleteElement}
               className='w-full rounded-lg bg-brand px-4 py-2 text-center font-medium text-white'
             >
-              Delete
+              {i18n.t('workspace:modals.delete.delete')}
             </button>
             <button
               onClick={handleCloseModal}
               className='w-full rounded-md bg-neutral-100 px-4 py-2 font-medium dark:bg-neutral-850 dark:text-neutral-100'
             >
-              Cancel
+              {i18n.t('workspace:modals.delete.cancel')}
             </button>
           </div>
         </div>

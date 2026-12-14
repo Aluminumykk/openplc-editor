@@ -62,5 +62,99 @@
     "seconds": "{{count}} 秒",
     "minute": "{{count}} 分钟",
     "minutes": "{{count}} 分钟"
+  },
+  "tree": {
+    "branch": {
+      "dataTypes": "数据类型",
+      "globalVariables": "全局变量",
+      "functions": "函数",
+      "functionBlocks": "功能块",
+      "programs": "程序",
+      "resource": "资源",
+      "device": "设备",
+      "servers": "服务器",
+      "remoteDevices": "远程设备",
+      "hmi": "HMI"
+    },
+    "nested": {
+      "arrays": "数组",
+      "enums": "枚举",
+      "structures": "结构体",
+      "configurations": "配置"
+    },
+    "action": {
+      "rename": "重命名",
+      "duplicate": "创建副本",
+      "delete": "删除"
+    },
+    "errorTitle": "错误",
+    "selectLabelRequired": "选中元素需要 POU 或数据类型名称。",
+    "renameUnsupported": "只有 POU、数据类型、全局变量列表、服务器、远程设备或 HMI 文件可以重命名。",
+    "renameLabelRequired": "重命名需要名称。",
+    "duplicateUnsupported": "只有 POU、数据类型、全局变量列表、服务器、远程设备或 HMI 文件可以创建副本。",
+    "duplicateLabelRequired": "创建副本需要名称。",
+    "deleteUnsupported": "只有 POU、数据类型、全局变量列表、服务器、远程设备或 HMI 文件可以删除。",
+    "deleteLabelRequired": "删除需要名称。",
+    "renameFailed": "重命名失败",
+    "renameFailedDesc": "“{{label}}”无法重命名。",
+    "duplicateFailed": "创建副本失败",
+    "duplicateFailedDesc": "“{{label}}”无法创建副本。"
+  },
+  "explorer": {
+    "editNameTitle": "编辑项目名称",
+    "invalidName": "项目名称无效",
+    "nameLength": "项目名称长度需在 {{min}} 到 {{max}} 个字符之间。",
+    "dashNotAllowed": "不允许使用“—”这类长破折号，请改用普通连字符“-”。",
+    "renameFailed": "项目重命名失败",
+    "renameFailedDesc": "无法重命名该项目。",
+    "library": "库",
+    "searchPlaceholder": "搜索",
+    "userDefinedPOUs": "用户自定义 POU",
+    "manageLibraries": "+ 管理库…"
+  },
+  "modals": {
+    "delete": {
+      "confirmTitle": "确定要删除这个项目吗？",
+      "delete": "删除",
+      "cancel": "取消",
+      "rungDeletedTitle": "梯级删除成功！",
+      "rungDeletedDesc": "梯级已成功删除。",
+      "pouDeletedTitle": "POU 删除成功！",
+      "pouDeletedDesc": "POU“{{name}}”已成功删除。",
+      "datatypeDeletedTitle": "数据类型删除成功！",
+      "datatypeDeletedDesc": "数据类型“{{name}}”已成功删除。",
+      "gvlDeletedTitle": "全局变量列表已删除！",
+      "gvlDeletedDesc": "“{{name}}”已成功删除。",
+      "serverDeletedTitle": "服务器删除成功！",
+      "serverDeletedDesc": "服务器“{{name}}”已成功删除。",
+      "remoteDeviceDeletedTitle": "远程设备删除成功！",
+      "remoteDeviceDeletedDesc": "远程设备“{{name}}”已成功删除。",
+      "hmiScreenDeletedTitle": "画面已删除",
+      "hmiWidgetDeletedTitle": "控件块已删除",
+      "hmiDeletedDesc": "“{{name}}”已删除。引用该元素的问题会在下次构建时报告。",
+      "errorTitle": "删除元素时出错",
+      "errorDesc": "删除元素时发生错误，请重试。"
+    },
+    "saveChanges": {
+      "openErrorTitle": "无法打开项目。",
+      "openErrorDesc": "无法加载所选项目。",
+      "promptPrefix": "你的",
+      "promptStrong": "项目",
+      "promptSuffix": "中有未保存的更改。关闭前是否保存？",
+      "saveAndClose": "保存并关闭",
+      "closeWithoutSaving": "不保存并关闭",
+      "cancel": "取消"
+    },
+    "deleteProject": {
+      "confirmTitle": "永久删除此项目？",
+      "permanentHint": "整个项目目录将从磁盘移除，此操作无法撤销。",
+      "deleteButton": "删除项目",
+      "cancel": "取消",
+      "fallbackName": "项目",
+      "failedTitle": "无法删除项目",
+      "failedDesc": "删除“{{name}}”失败。",
+      "deletedTitle": "项目已删除",
+      "deletedDesc": "“{{name}}”已从磁盘移除。"
+    }
   }
 }

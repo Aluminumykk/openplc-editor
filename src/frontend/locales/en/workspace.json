@@ -62,5 +62,99 @@
     "seconds": "{{count}} seconds",
     "minute": "{{count}} minute",
     "minutes": "{{count}} minutes"
+  },
+  "tree": {
+    "branch": {
+      "dataTypes": "Data Types",
+      "globalVariables": "Global Variables",
+      "functions": "Functions",
+      "functionBlocks": "Function Blocks",
+      "programs": "Programs",
+      "resource": "Resource",
+      "device": "Device",
+      "servers": "Servers",
+      "remoteDevices": "Remote Devices",
+      "hmi": "HMI"
+    },
+    "nested": {
+      "arrays": "Arrays",
+      "enums": "Enums",
+      "structures": "Structures",
+      "configurations": "Configurations"
+    },
+    "action": {
+      "rename": "Rename",
+      "duplicate": "Duplicate",
+      "delete": "Delete"
+    },
+    "errorTitle": "Error",
+    "selectLabelRequired": "Pou or datatype label is required to select.",
+    "renameUnsupported": "Only POU, datatype, global variable list, server, remote device or HMI files can be renamed.",
+    "renameLabelRequired": "Label is required to rename.",
+    "duplicateUnsupported": "Only POU, datatype, global variable list, server, remote device or HMI files can be duplicated.",
+    "duplicateLabelRequired": "Label is required to duplicate.",
+    "deleteUnsupported": "Only POU, datatype, global variable list, server, remote device or HMI files can be deleted.",
+    "deleteLabelRequired": "Label is required to delete.",
+    "renameFailed": "Rename failed",
+    "renameFailedDesc": "\"{{label}}\" could not be renamed.",
+    "duplicateFailed": "Duplicate failed",
+    "duplicateFailedDesc": "\"{{label}}\" could not be duplicated."
+  },
+  "explorer": {
+    "editNameTitle": "Edit name project",
+    "invalidName": "Invalid project name",
+    "nameLength": "Project name must be between {{min}} and {{max}} characters.",
+    "dashNotAllowed": "Dash characters like \"—\" are not allowed. Use a regular hyphen \"-\" instead.",
+    "renameFailed": "Failed to rename project",
+    "renameFailedDesc": "The project could not be renamed.",
+    "library": "Library",
+    "searchPlaceholder": "Search",
+    "userDefinedPOUs": "User-defined POUs",
+    "manageLibraries": "+ Manage libraries…"
+  },
+  "modals": {
+    "delete": {
+      "confirmTitle": "Are you sure you want to delete this item?",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "rungDeletedTitle": "Rung deleted success!",
+      "rungDeletedDesc": "Your rung was successfully deleted.",
+      "pouDeletedTitle": "POU deleted success!",
+      "pouDeletedDesc": "POU \"{{name}}\" was successfully deleted.",
+      "datatypeDeletedTitle": "Datatype deleted success!",
+      "datatypeDeletedDesc": "Datatype \"{{name}}\" was successfully deleted.",
+      "gvlDeletedTitle": "Global variable list deleted!",
+      "gvlDeletedDesc": "\"{{name}}\" was successfully deleted.",
+      "serverDeletedTitle": "Server deleted success!",
+      "serverDeletedDesc": "Server \"{{name}}\" was successfully deleted.",
+      "remoteDeviceDeletedTitle": "Remote device deleted success!",
+      "remoteDeviceDeletedDesc": "Remote device \"{{name}}\" was successfully deleted.",
+      "hmiScreenDeletedTitle": "Screen deleted",
+      "hmiWidgetDeletedTitle": "Widget block deleted",
+      "hmiDeletedDesc": "\"{{name}}\" was deleted. References to it are reported by the next build.",
+      "errorTitle": "Error deleting element",
+      "errorDesc": "An error occurred while deleting the element. Please try again."
+    },
+    "saveChanges": {
+      "openErrorTitle": "Cannot open the project.",
+      "openErrorDesc": "The selected project could not be loaded.",
+      "promptPrefix": "There are unsaved changes in your ",
+      "promptStrong": "project",
+      "promptSuffix": ". Do you want to save before closing?",
+      "saveAndClose": "Save and close",
+      "closeWithoutSaving": "Close without saving",
+      "cancel": "Cancel"
+    },
+    "deleteProject": {
+      "confirmTitle": "Delete this project permanently?",
+      "permanentHint": "The entire project directory will be removed from disk. This cannot be undone.",
+      "deleteButton": "Delete project",
+      "cancel": "Cancel",
+      "fallbackName": "project",
+      "failedTitle": "Could not delete the project",
+      "failedDesc": "Failed to delete \"{{name}}\".",
+      "deletedTitle": "Project deleted",
+      "deletedDesc": "\"{{name}}\" was removed from disk."
+    }
   }
 }

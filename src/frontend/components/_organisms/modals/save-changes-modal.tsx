@@ -2,6 +2,7 @@ import { ComponentPropsWithoutRef } from 'react'
 
 import { useCapabilities, useNavigation, useProject, useWindow } from '../../../../middleware/shared/providers'
 import { WarningIcon } from '../../../assets/icons/interface/Warning'
+import { i18n } from '../../../locales/i18n'
 import { restoreOpenProjectRoot } from '../../../services/restore-open-project-root'
 import { executeSaveProject } from '../../../services/save-actions'
 import { useOpenPLCStore, useOpenPLCStoreApi } from '../../../store'
@@ -89,8 +90,8 @@ const SaveChangesModal = ({
         if (result) return
         restoreOpenProjectRoot(projectPort, openPath)
         toast({
-          title: 'Cannot open the project.',
-          description: 'The selected project could not be loaded.',
+          title: i18n.t('workspace:modals.saveChanges.openErrorTitle'),
+          description: i18n.t('workspace:modals.saveChanges.openErrorDesc'),
           variant: 'fail',
         })
         return
@@ -147,12 +148,14 @@ const SaveChangesModal = ({
       {...rest}
     >
       <ModalContent className='flex h-[420px] w-[340px] select-none flex-col items-center justify-evenly rounded-lg'>
-        <ModalTitle className='hidden'>Save project changes</ModalTitle>
+        <ModalTitle className='hidden'>{i18n.t('workspace:modals.saveChanges.promptStrong')}</ModalTitle>
         <div className='flex h-[350px] select-none flex-col items-center gap-6'>
           <WarningIcon className='mr-2 mt-2 h-[73px] w-[73px]' />
           <div>
             <p className='text-m w-full text-center font-bold text-gray-600 dark:text-neutral-100'>
-              There are unsaved changes in your <strong>project</strong>. Do you want to save before closing?
+              {i18n.t('workspace:modals.saveChanges.promptPrefix')}
+              <strong>{i18n.t('workspace:modals.saveChanges.promptStrong')}</strong>
+              {i18n.t('workspace:modals.saveChanges.promptSuffix')}
             </p>
           </div>
 
@@ -164,7 +167,7 @@ const SaveChangesModal = ({
                 }}
                 className='w-full rounded-lg bg-brand px-4 py-2 text-center font-medium text-white '
               >
-                Save and close
+                {i18n.t('workspace:modals.saveChanges.saveAndClose')}
               </button>
               <button
                 onClick={() => {
@@ -172,14 +175,14 @@ const SaveChangesModal = ({
                 }}
                 className='w-full rounded-lg bg-neutral-100 px-4 py-2 text-center font-medium text-neutral-1000 dark:bg-neutral-850 dark:text-neutral-100'
               >
-                Close without saving
+                {i18n.t('workspace:modals.saveChanges.closeWithoutSaving')}
               </button>
             </div>
             <button
               onClick={() => handleCancelModal()}
               className='w-full rounded-lg bg-neutral-100 px-4 py-2 text-center font-medium text-neutral-1000 dark:bg-neutral-850 dark:text-neutral-100'
             >
-              Cancel
+              {i18n.t('workspace:modals.saveChanges.cancel')}
             </button>
           </div>
         </div>

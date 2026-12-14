@@ -4,6 +4,7 @@ import type { SystemLibrary, UserLibrary } from '../../../../middleware/shared/p
 import { BookIcon } from '../../../assets/icons/interface/Book'
 import { CloseIcon } from '../../../assets/icons/interface/Close'
 import { MagnifierIcon } from '../../../assets/icons/interface/Magnifier'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import { CreateLibraryManagerEditor } from '../../../store/slices/tabs/utils'
 import { buildLibraryTree, type LibraryTreeNode } from '../../../utils/library-tree'
@@ -104,7 +105,7 @@ const Library = ({
               isSearchActive ? 'ml-0 w-0 opacity-0' : 'ml-1 w-[60px] opacity-100'
             }`}
           >
-            Library
+            {i18n.t('workspace:explorer.library')}
           </span>
         </div>
 
@@ -123,7 +124,7 @@ const Library = ({
               <InputWithRef
                 id='Search-File'
                 type='text'
-                placeholder='Search'
+                placeholder={i18n.t('workspace:explorer.searchPlaceholder')}
                 className='h-8 w-full bg-neutral-100 px-2 font-caption text-xs font-medium focus:outline-none dark:bg-brand-dark'
                 value={filterText}
                 onChange={handleFilterChange}
@@ -191,7 +192,7 @@ const Library = ({
         </LibraryRoot>
         {filteredUserLibraries.length > 0 && (
           <LibraryRoot>
-            <LibraryFolder label='User-defined POUs' initiallyOpen={true}>
+            <LibraryFolder label={i18n.t('workspace:explorer.userDefinedPOUs')} initiallyOpen={true}>
               {filteredUserLibraries
                 .filter((userLibrary) => userLibrary.name.toLowerCase().includes(filterText))
                 .map((userLibrary) => (
@@ -234,7 +235,7 @@ const Library = ({
           onClick={handleOpenManager}
           className='mx-2 mt-2 flex items-center gap-1 rounded-md px-2 py-1.5 text-left font-caption text-xs font-medium text-brand hover:bg-neutral-100 dark:hover:bg-neutral-850'
         >
-          + Manage libraries…
+          {i18n.t('workspace:explorer.manageLibraries')}
         </button>
       </div>
     </div>

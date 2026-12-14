@@ -21,6 +21,7 @@
 
 import { useProject } from '../../../../middleware/shared/providers'
 import { WarningIcon } from '../../../assets/icons/interface/Warning'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import { toast } from '../../_features/[app]/toast/use-toast'
 import { Modal, ModalContent } from '../../_molecules/modal'
@@ -61,14 +62,14 @@ const ConfirmDeleteProjectModal = ({ isOpen, ...rest }: ConfirmDeleteProjectModa
 
     if (!result.success) {
       toast({
-        title: 'Could not delete the project',
-        description: result.error ?? `Failed to delete "${target.projectName}".`,
+        title: i18n.t('workspace:modals.deleteProject.failedTitle'),
+        description: result.error ?? i18n.t('workspace:modals.deleteProject.failedDesc', { name: target.projectName }),
         variant: 'fail',
       })
     } else {
       toast({
-        title: 'Project deleted',
-        description: `"${target.projectName}" was removed from disk.`,
+        title: i18n.t('workspace:modals.deleteProject.deletedTitle'),
+        description: i18n.t('workspace:modals.deleteProject.deletedDesc', { name: target.projectName }),
         variant: 'default',
       })
     }
@@ -97,16 +98,16 @@ const ConfirmDeleteProjectModal = ({ isOpen, ...rest }: ConfirmDeleteProjectModa
           <WarningIcon className='mt-2 h-[73px] w-[73px]' />
           <div className='flex flex-col gap-2'>
             <p className='text-m w-full text-center font-bold text-gray-600 dark:text-neutral-100'>
-              Delete this project permanently?
+              {i18n.t('workspace:modals.deleteProject.confirmTitle')}
             </p>
             <p className='w-full break-all text-center text-xs text-gray-500 dark:text-neutral-400'>
-              {target?.projectName ?? 'project'}
+              {target?.projectName ?? i18n.t('workspace:modals.deleteProject.fallbackName')}
             </p>
             <p className='w-full break-all text-center text-[10px] text-gray-400 dark:text-neutral-500'>
               {target?.projectPath ?? ''}
             </p>
             <p className='w-full text-center text-xs text-gray-500 dark:text-neutral-400'>
-              The entire project directory will be removed from disk. This cannot be undone.
+              {i18n.t('workspace:modals.deleteProject.permanentHint')}
             </p>
           </div>
           <div className='flex w-[220px] flex-col gap-1 space-y-2 text-sm'>
@@ -114,13 +115,13 @@ const ConfirmDeleteProjectModal = ({ isOpen, ...rest }: ConfirmDeleteProjectModa
               onClick={() => void handleConfirm()}
               className='w-full rounded-lg bg-brand px-4 py-2 text-center font-medium text-white'
             >
-              Delete project
+              {i18n.t('workspace:modals.deleteProject.deleteButton')}
             </button>
             <button
               onClick={() => closeModal()}
               className='w-full rounded-md bg-neutral-100 px-4 py-2 font-medium dark:bg-neutral-850 dark:text-neutral-100'
             >
-              Cancel
+              {i18n.t('workspace:modals.deleteProject.cancel')}
             </button>
           </div>
         </div>

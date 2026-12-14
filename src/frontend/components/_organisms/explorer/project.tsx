@@ -7,6 +7,7 @@ import { FolderIcon } from '../../../assets/icons/interface/Folder'
 import { useIsEditingLocked } from '../../../hooks/use-editing-lock'
 import { useModbusMasterProfile } from '../../../hooks/use-modbus-master-profile'
 import { useTargetCapabilities } from '../../../hooks/use-target-capabilities'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import type { TabsProps } from '../../../store/slices/tabs'
 import {
@@ -38,10 +39,10 @@ const DASH_FREE_PATTERN = /^[^—–―]*$/
 
 function validateProjectName(value: string): string | null {
   if (value.length < PROJECT_NAME_MIN || value.length > PROJECT_NAME_MAX) {
-    return `Project name must be between ${PROJECT_NAME_MIN} and ${PROJECT_NAME_MAX} characters.`
+    return i18n.t('workspace:explorer.nameLength', { min: PROJECT_NAME_MIN, max: PROJECT_NAME_MAX })
   }
   if (!DASH_FREE_PATTERN.test(value)) {
-    return 'Dash characters like "—" are not allowed. Use a regular hyphen "-" instead.'
+    return i18n.t('workspace:explorer.dashNotAllowed')
   }
   return null
 }
@@ -148,7 +149,7 @@ const Project = () => {
 
     const validationError = validateProjectName(trimmed)
     if (validationError) {
-      toast({ title: 'Invalid project name', description: validationError, variant: 'warn' })
+      toast({ title: i18n.t('workspace:explorer.invalidName'), description: validationError, variant: 'warn' })
       setInputValue(name)
       return
     }
@@ -163,8 +164,8 @@ const Project = () => {
 
     if (!result.success) {
       toast({
-        title: 'Failed to rename project',
-        description: result.error ?? 'The project could not be renamed.',
+        title: i18n.t('workspace:explorer.renameFailed'),
+        description: result.error ?? i18n.t('workspace:explorer.renameFailedDesc'),
         variant: 'fail',
       })
       setInputValue(name)
@@ -208,7 +209,7 @@ const Project = () => {
             <span
               id='project-name'
               className={`w-full cursor-pointer overflow-hidden text-ellipsis whitespace-nowrap rounded-lg px-2 py-1 text-xs font-medium text-neutral-1000 dark:text-neutral-50`}
-              title='Edit name project'
+              title={i18n.t('workspace:explorer.editNameTitle')}
             >
               {name}
             </span>
