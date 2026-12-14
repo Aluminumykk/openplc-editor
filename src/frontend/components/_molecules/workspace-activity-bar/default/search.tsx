@@ -1,5 +1,6 @@
 import { SearchIcon } from '../../../../assets/icons/interface/Search'
 import { useIsNinetiesTheme } from '../../../../hooks/use-nineties-theme'
+import { i18n } from '../../../../locales/i18n'
 import { useOpenPLCStore } from '../../../../store'
 import { ActivityBarButton } from '../../../_atoms/buttons/activity-bar'
 import { RetroSearch } from '../../../_atoms/retro-icons'
@@ -33,7 +34,9 @@ export const SearchButton = () => {
         <ActivityBarButton aria-label='Search'>{isNineties ? <RetroSearch /> : <SearchIcon />}</ActivityBarButton>
       </ModalTrigger>
       <ModalContent className='h-[424px] w-[668px] select-none flex-col justify-between px-8 py-4'>
-        <ModalTitle className='text-xl font-medium text-neutral-950 dark:text-white'>Search in Project</ModalTitle>
+        <ModalTitle className='text-xl font-medium text-neutral-950 dark:text-white'>
+          {i18n.t('workspace:activityBar.searchInProject')}
+        </ModalTitle>
         <SearchInProject onClose={handleModalClose} />
       </ModalContent>
     </Modal>

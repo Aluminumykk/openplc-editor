@@ -1,4 +1,5 @@
 import { toast } from '@root/frontend/components/_features/[app]/toast/use-toast'
+import { i18n } from '@root/frontend/locales/i18n'
 import { evaluatePreBuildPlcGate } from '@root/middleware/shared/utils/build-gate/pre-build-plc-gate'
 import {
   evaluateRuntimeCapabilityGate,
@@ -1144,10 +1145,10 @@ export const DefaultWorkspaceActivityBar = ({ zoom }: DefaultWorkspaceActivityBa
 
   return (
     <>
-      <TooltipSidebarWrapperButton tooltipContent='Search'>
+      <TooltipSidebarWrapperButton tooltipContent={i18n.t('workspace:activityBar.search')}>
         <SearchButton />
       </TooltipSidebarWrapperButton>
-      <TooltipSidebarWrapperButton tooltipContent='Open/Close Toolbox'>
+      <TooltipSidebarWrapperButton tooltipContent={i18n.t('workspace:activityBar.openCloseToolbox')}>
         <ZoomButton {...zoom} />
       </TooltipSidebarWrapperButton>
       {projectCaps.hasProgramBuild && (
@@ -1155,7 +1156,11 @@ export const DefaultWorkspaceActivityBar = ({ zoom }: DefaultWorkspaceActivityBa
           <BuildOptionsPopover
             disabled={isCompiling || isSimulatorBoard}
             triggerTooltip={
-              isSimulatorBoard ? 'Use Start to build and run' : isCompiling ? 'Compiling…' : 'Build options'
+              isSimulatorBoard
+                ? i18n.t('workspace:activityBar.useStartToBuildAndRun')
+                : isCompiling
+                  ? i18n.t('workspace:activityBar.compiling')
+                  : i18n.t('workspace:activityBar.buildOptions')
             }
             uploadAvailable={(() => {
               const caps = resolveTargetCapabilities(currentBoardInfo)
@@ -1181,13 +1186,13 @@ export const DefaultWorkspaceActivityBar = ({ zoom }: DefaultWorkspaceActivityBa
             tooltipContent={
               isSimulatorBoard
                 ? simulatorRunning
-                  ? 'Stop Simulator'
-                  : 'Start Simulator'
+                  ? i18n.t('workspace:activityBar.stopSimulator')
+                  : i18n.t('workspace:activityBar.startSimulator')
                 : plcControlBlocked
                   ? plcControlBlockedReason
                   : plcStatus === 'RUNNING'
-                    ? 'Stop PLC'
-                    : 'Start PLC'
+                    ? i18n.t('workspace:activityBar.stopPlc')
+                    : i18n.t('workspace:activityBar.startPlc')
             }
           >
             <PlayButton
@@ -1206,7 +1211,7 @@ export const DefaultWorkspaceActivityBar = ({ zoom }: DefaultWorkspaceActivityBa
               {(isSimulatorBoard ? simulatorRunning : plcStatus === 'RUNNING') ? <StopIcon /> : null}
             </PlayButton>
           </TooltipSidebarWrapperButton>
-          <TooltipSidebarWrapperButton tooltipContent={debuggerRefusal ?? 'Debugger'}>
+          <TooltipSidebarWrapperButton tooltipContent={debuggerRefusal ?? i18n.t('workspace:activityBar.debugger')}>
             <DebuggerButton
               onClick={() => void handleDebuggerClick()}
               disabled={isDebuggerProcessing || simulatorBusy || debuggerRefusal !== null}
@@ -1217,7 +1222,9 @@ export const DefaultWorkspaceActivityBar = ({ zoom }: DefaultWorkspaceActivityBa
         </>
       )}
       {projectCaps.hasLibraryBuild && (
-        <TooltipSidebarWrapperButton tooltipContent={isCompiling ? 'Building library…' : 'Build Library'}>
+        <TooltipSidebarWrapperButton
+          tooltipContent={isCompiling ? i18n.t('workspace:activityBar.buildingLibrary') : i18n.t('workspace:activityBar.buildLibrary')}
+        >
           <BuildLibraryButton
             onClick={() => void handleBuildLibrary()}
             disabled={isCompiling}
@@ -1228,7 +1235,11 @@ export const DefaultWorkspaceActivityBar = ({ zoom }: DefaultWorkspaceActivityBa
       {projectCaps.hasLibraryDebug && (
         <TooltipSidebarWrapperButton
           tooltipContent={
-            simulatorRunning ? 'Stop Debugging' : isCompiling ? 'Building harness…' : 'Debug Library on Simulator'
+            simulatorRunning
+              ? i18n.t('workspace:activityBar.stopDebugging')
+              : isCompiling
+                ? i18n.t('workspace:activityBar.buildingHarness')
+                : i18n.t('workspace:activityBar.debugLibraryOnSimulator')
           }
         >
           <DebuggerButton
@@ -1239,7 +1250,7 @@ export const DefaultWorkspaceActivityBar = ({ zoom }: DefaultWorkspaceActivityBa
           />
         </TooltipSidebarWrapperButton>
       )}
-      <TooltipSidebarWrapperButton tooltipContent='AI Chat'>
+      <TooltipSidebarWrapperButton tooltipContent={i18n.t('workspace:activityBar.aiChat')}>
         <ChatButton />
       </TooltipSidebarWrapperButton>
     </>

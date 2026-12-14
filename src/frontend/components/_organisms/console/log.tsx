@@ -2,6 +2,7 @@ import type { LogSegment, StructuredCompileError } from '@root/middleware/shared
 import { Copy } from 'lucide-react'
 import { ComponentPropsWithoutRef, useCallback, useEffect, useRef, useState } from 'react'
 
+import { i18n } from '../../../locales/i18n'
 import { cn } from '../../../utils/cn'
 
 const messageClasses = {
@@ -130,7 +131,7 @@ const CompileErrorMessage = ({
           type='button'
           onClick={handleClick}
           className='cursor-pointer underline-offset-2 hover:underline focus:outline-none focus-visible:underline'
-          title='Open in editor'
+          title={i18n.t('workspace:console.openInEditor')}
         >
           <HighlightedText text={headerText} searchTerm={searchTerm} />
         </button>
@@ -214,7 +215,7 @@ const LogComponent = ({
                 ? 'bg-green-100 text-green-600 dark:bg-green-900 dark:text-green-400'
                 : 'hover:bg-neutral-100 dark:hover:bg-neutral-800',
             )}
-            title={copied ? 'Copied!' : 'Copy to clipboard'}
+            title={copied ? i18n.t('workspace:console.copied') : i18n.t('workspace:console.copyToClipboard')}
           >
             <Copy className='h-3 w-3' />
           </button>

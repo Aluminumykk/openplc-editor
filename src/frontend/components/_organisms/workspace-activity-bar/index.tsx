@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react'
 import { useCapabilities, useEdgeAccountPort, useNavigation } from '../../../../middleware/shared/providers'
 import { useEdgeAccount } from '../../../hooks/use-edge-account'
 import { useIsNinetiesTheme } from '../../../hooks/use-nineties-theme'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import { cn } from '../../../utils/cn'
 import { ActivityBarButton } from '../../_atoms/buttons/activity-bar'
@@ -69,7 +70,7 @@ export const WorkspaceActivityBar = ({ defaultActivityBar, explorer, sourceContr
     <>
       <div className='sidebar-scroll my-5 flex min-h-0 w-full flex-1 flex-col items-center gap-5 overflow-y-auto'>
         {explorer && (
-          <TooltipSidebarWrapperButton tooltipContent='Explorer'>
+          <TooltipSidebarWrapperButton tooltipContent={i18n.t('workspace:activityBar.explorer')}>
             <button
               onClick={explorer.onClick}
               className={cn(
@@ -78,14 +79,14 @@ export const WorkspaceActivityBar = ({ defaultActivityBar, explorer, sourceContr
                   ? 'bg-blue-500/20 text-blue-500 dark:text-blue-400'
                   : 'text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800',
               )}
-              aria-label='Explorer'
+              aria-label={i18n.t('workspace:activityBar.explorer')}
             >
               {isNineties ? <RetroExplorer /> : <Files className='h-4 w-4' />}
             </button>
           </TooltipSidebarWrapperButton>
         )}
         {sourceControl && (
-          <TooltipSidebarWrapperButton tooltipContent='Source Control'>
+          <TooltipSidebarWrapperButton tooltipContent={i18n.t('workspace:activityBar.sourceControl')}>
             <button
               onClick={sourceControl.onClick}
               className={cn(
@@ -94,7 +95,7 @@ export const WorkspaceActivityBar = ({ defaultActivityBar, explorer, sourceContr
                   ? 'bg-blue-500/20 text-blue-500 dark:text-blue-400'
                   : 'text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800',
               )}
-              aria-label='Source Control'
+              aria-label={i18n.t('workspace:activityBar.sourceControl')}
             >
               {isNineties ? <RetroSourceControl /> : <GitBranch className='h-4 w-4' />}
               {sourceControl.pendingCount > 0 && (
@@ -129,7 +130,7 @@ export const WorkspaceActivityBar = ({ defaultActivityBar, explorer, sourceContr
       {/* Bottom padding follows the account slot: a build with no Edge account keeps the
           exit arrow's original pb-10, so adding the slot never shifts it for that build. */}
       <div className={cn('flex w-full shrink-0 flex-col items-center gap-4', hasAccountSlot ? 'pb-3' : 'pb-10')}>
-        <TooltipSidebarWrapperButton tooltipContent='Exit'>
+        <TooltipSidebarWrapperButton tooltipContent={i18n.t('workspace:activityBar.exit')}>
           <ExitButton onClick={handleExitApplication} />
         </TooltipSidebarWrapperButton>
 
@@ -149,9 +150,12 @@ export const WorkspaceActivityBar = ({ defaultActivityBar, explorer, sourceContr
         {/* Same slot, for a build that doesn't demand an account: never rendered where the dialog
             already opens itself, so the web build is untouched. */}
         {caps.hasEdgeAccount && edgeAccount && !caps.requiresEdgeAccount && accountStatus === 'signed-out' && (
-          <TooltipSidebarWrapperButton tooltipContent='Sign in to Autonomy Edge'>
+          <TooltipSidebarWrapperButton tooltipContent={i18n.t('workspace:activityBar.signIn')}>
             {/* size-5 and #B4D0FE match ExitButton above it; an icon rather than an empty-avatar '?'. */}
-            <ActivityBarButton aria-label='Sign in to Autonomy Edge' onClick={() => setSignInDialogOpen(true)}>
+            <ActivityBarButton
+              aria-label={i18n.t('workspace:activityBar.signIn')}
+              onClick={() => setSignInDialogOpen(true)}
+            >
               <LogIn className='size-5 text-[#B4D0FE]' />
             </ActivityBarButton>
           </TooltipSidebarWrapperButton>

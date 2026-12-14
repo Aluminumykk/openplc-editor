@@ -5,6 +5,7 @@ import { ArrowIcon } from '../../../assets/icons/interface/Arrow'
 import { PauseIcon } from '../../../assets/icons/interface/Pause'
 import { PlayIcon } from '../../../assets/icons/interface/Play'
 import { useDebugBoolValuesMap, useDebugNonBoolValuesMap } from '../../../hooks/use-debug-value'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import { Button } from '../../_atoms/buttons/default'
 import { LineChart } from '../../_molecules/charts/line-chart'
@@ -46,6 +47,14 @@ const Debugger = ({ graphList }: DebuggerData) => {
       setElapsedMs(Date.now() - sessionStartRef.current)
     }, 1000)
     return () => clearInterval(timer)
+  }, [])
+
+  const formatRangeLabel = useCallback((value: number) => {
+    if (value >= 60) {
+      const minutes = Math.floor(value / 60)
+      return i18n.t(minutes > 1 ? 'workspace:debugger.minutes' : 'workspace:debugger.minute', { count: minutes })
+    }
+    return i18n.t(value > 1 ? 'workspace:debugger.seconds' : 'workspace:debugger.second', { count: value })
   }, [])
 
   const formatElapsed = useCallback((ms: number) => {
@@ -139,7 +148,7 @@ const Debugger = ({ graphList }: DebuggerData) => {
         <div className='header relative flex justify-between'>
           <div className='flex '>
             <span className='flex h-7 select-none items-center justify-center rounded-md bg-inherit  p-2 text-cp-sm font-medium text-neutral-1000 outline-none  dark:text-white'>
-              Range
+              {i18n.t('workspace:debugger.range')}
             </span>
             <div className='relative flex gap-2'>
               <Select.Root onValueChange={(value) => setRange(Number(value))}>
@@ -147,16 +156,7 @@ const Debugger = ({ graphList }: DebuggerData) => {
                   value={String(range)}
                   className='bg-neultral-100 flex h-7 w-[88px] items-center justify-between rounded-md border border-neutral-200 px-2 outline-none dark:bg-neutral-900 dark:text-neutral-50'
                 >
-                  {range >= 60 && (
-                    <div className='flex gap-1'>
-                      {range >= 60 ? Math.floor(range / 60) : ''} minute{range >= 120 ? 's' : ''}
-                    </div>
-                  )}
-                  {range < 60 && (
-                    <div className='flex gap-1'>
-                      {range} second{range > 1 ? 's' : ''}
-                    </div>
-                  )}
+                  <div className='flex gap-1'>{formatRangeLabel(range)}</div>
                   <ArrowIcon direction='down' className='stroke-brand' />
                 </Select.Trigger>
 
@@ -173,9 +173,7 @@ const Debugger = ({ graphList }: DebuggerData) => {
                       className='w-full cursor-pointer rounded-sm p-1 hover:bg-neutral-100 dark:hover:bg-neutral-850'
                       value={String(value)}
                     >
-                      {value >= 60
-                        ? `${Math.floor(value / 60)} minute${value >= 120 ? 's' : ''}`
-                        : `${value} second${value > 1 ? 's' : ''}`}
+                      {formatRangeLabel(value)}
                     </Select.Item>
                   ))}
                 </Select.Content>
@@ -213,16 +211,16 @@ const Debugger = ({ graphList }: DebuggerData) => {
       </div>
       <div className='flex w-full justify-between p-[6px] pb-0 text-cp-base font-semibold text-neutral-1000 dark:text-neutral-50'>
         <div>
-          <span>time</span>
+          <span>{i18n.t('workspace:debugger.time')}</span>
           <p className='font-normal'>{formatElapsed(elapsedMs)}</p>
         </div>
         <div>
-          <span>ticks</span>
+          <span>{i18n.t('workspace:debugger.ticks')}</span>
           <p className='font-normal'>
             {debugTick}
             {debugDataStale && (
-              <span className='ml-2 text-amber-500' title='No data received for >2s'>
-                (stale)
+              <span className='ml-2 text-amber-500' title={i18n.t('workspace:debugger.staleTitle')}>
+                {i18n.t('workspace:debugger.stale')}
               </span>
             )}
           </p>

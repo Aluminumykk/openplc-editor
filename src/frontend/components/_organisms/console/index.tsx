@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
 import { useNavigateToCompileError } from '../../../hooks/use-navigate-to-compile-error'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import formatTimestamp from '../../../utils/format-timestamp'
 import { LogComponent } from './log'
@@ -125,7 +126,7 @@ const Console = memo(() => {
   return (
     <div
       ref={containerRef}
-      aria-label='Console'
+      aria-label={i18n.t('workspace:console.label')}
       className='relative h-full w-full select-text overflow-auto text-cp-base font-semibold text-brand-dark focus:outline-none dark:text-neutral-50'
     >
       {filteredLogs.length > 0 &&

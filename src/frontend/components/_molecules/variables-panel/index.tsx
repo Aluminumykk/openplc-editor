@@ -5,6 +5,7 @@ import type { DebugEnumMember, DebugTreeNode } from '../../../../middleware/shar
 import ViewIcon from '../../../assets/icons/interface/View'
 import ZapIcon from '../../../assets/icons/interface/Zap'
 import { useVirtualRows } from '../../../hooks/use-virtual-rows'
+import { i18n } from '../../../locales/i18n'
 import { cn } from '../../../utils/cn'
 import { encodeForceValue, isForcedValueHigh } from '../../../utils/variable-sizes'
 import { TreeNode } from '../../_atoms/debug-tree-node'
@@ -341,7 +342,7 @@ const VariablesPanel = ({
       valueBuffer = encodeForceValue(forceValue, variableType, pendingForceContext.enumValues)
     } catch (error) {
       toast({
-        title: 'Cannot force value',
+        title: i18n.t('workspace:variablesPanel.cannotForceValue'),
         description: error instanceof Error ? error.message : String(error),
         variant: 'fail',
       })
@@ -511,7 +512,7 @@ const VariablesPanel = ({
       <div className='flex h-full w-full min-w-52 flex-col gap-2 overflow-hidden rounded-lg border-[0.75px] border-neutral-200 bg-white p-2 text-cp-sm font-medium text-neutral-1000 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-50'>
         <div className='flex h-7 w-[90px] select-none items-center gap-1 rounded-lg bg-neutral-100 p-1 text-cp-sm dark:bg-brand-dark'>
           <ZapIcon className='h-4 w-4' />
-          <p>Variables</p>
+          <p>{i18n.t('workspace:variablesPanel.title')}</p>
         </div>
         {variableTree && variableTree.size > 0 ? renderTreeView() : renderFlatView()}
       </div>
@@ -524,20 +525,20 @@ const VariablesPanel = ({
                 className='flex w-full cursor-pointer items-center gap-2 rounded-t-lg px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-900'
                 onClick={(e) => void handleForceTrue(e)}
               >
-                <p>Force True</p>
+                <p>{i18n.t('workspace:variablesPanel.forceTrue')}</p>
               </div>
               <div
                 className='flex w-full cursor-pointer items-center gap-2 px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-900'
                 onClick={(e) => void handleForceFalse(e)}
               >
-                <p>Force False</p>
+                <p>{i18n.t('workspace:variablesPanel.forceFalse')}</p>
               </div>
               {isForced && (
                 <div
                   className='flex w-full cursor-pointer items-center gap-2 rounded-b-lg px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-900'
                   onClick={(e) => void handleReleaseForce(e)}
                 >
-                  <p>Release Force</p>
+                  <p>{i18n.t('workspace:variablesPanel.releaseForce')}</p>
                 </div>
               )}
             </>
@@ -547,14 +548,14 @@ const VariablesPanel = ({
                 className='flex w-full cursor-pointer items-center gap-2 rounded-t-lg px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-900'
                 onClick={(e) => void handleForceValue(e)}
               >
-                <p>Force Value</p>
+                <p>{i18n.t('workspace:variablesPanel.forceValue')}</p>
               </div>
               {isForced && (
                 <div
                   className='flex w-full cursor-pointer items-center gap-2 rounded-b-lg px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-900'
                   onClick={(e) => void handleReleaseForce(e)}
                 >
-                  <p>Release Force</p>
+                  <p>{i18n.t('workspace:variablesPanel.releaseForce')}</p>
                 </div>
               )}
             </>
@@ -564,16 +565,18 @@ const VariablesPanel = ({
 
       <Modal open={forceValueModalOpen} onOpenChange={handleForceValueModalChange}>
         <ModalContent className='flex h-fit min-h-0 w-[400px] select-none flex-col items-center justify-start rounded-lg p-6'>
-          <ModalTitle className='mb-4 text-lg font-semibold'>Force Value</ModalTitle>
+          <ModalTitle className='mb-4 text-lg font-semibold'>{i18n.t('workspace:variablesPanel.forceValue')}</ModalTitle>
 
           <p className='mb-6 text-center text-sm text-neutral-600 dark:text-neutral-400'>
-            Enter the value to force for {pendingForceContext?.compositeKey.split(':')[1] || 'this variable'}
+            {i18n.t('workspace:variablesPanel.forceValuePrompt', {
+              name: pendingForceContext?.compositeKey.split(':')[1] || i18n.t('workspace:variablesPanel.thisVariable'),
+            })}
           </p>
 
           <div className='flex w-full flex-col gap-4'>
             <div>
               <Label htmlFor='force-value-input' className='mb-2 block text-sm'>
-                Value
+                {i18n.t('workspace:variablesPanel.value')}
               </Label>
               <input
                 id='force-value-input'
@@ -581,7 +584,7 @@ const VariablesPanel = ({
                 value={forceValue}
                 onChange={(e) => setForceValue(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && void handleForceValueConfirm()}
-                placeholder='Enter value'
+                placeholder={i18n.t('workspace:variablesPanel.enterValue')}
                 className='w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-850 outline-none focus:border-brand dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300'
                 autoFocus
               />
@@ -592,13 +595,13 @@ const VariablesPanel = ({
                 onClick={() => void handleForceValueConfirm()}
                 className='flex-1 rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-medium-dark'
               >
-                OK
+                {i18n.t('workspace:variablesPanel.ok')}
               </button>
               <button
                 onClick={handleForceValueCancel}
                 className='flex-1 rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-1000 hover:bg-neutral-200 dark:bg-neutral-850 dark:text-neutral-100'
               >
-                Cancel
+                {i18n.t('workspace:variablesPanel.cancel')}
               </button>
             </div>
           </div>
