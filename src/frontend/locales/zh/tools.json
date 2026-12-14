@@ -1,0 +1,37 @@
+{
+  "common": {
+    "close": "关闭",
+    "tabName": "工具"
+  },
+  "menuToolbar": {
+    "title": "菜单工具栏",
+    "new": "新建",
+    "open": "打开",
+    "save": "保存",
+    "saveAs": "另存为…",
+    "print": "打印",
+    "undo": "撤销",
+    "redo": "重做",
+    "cut": "剪切",
+    "copy": "复制",
+    "paste": "粘贴",
+    "search": "在项目中搜索",
+    "fullScreen": "切换全屏模式",
+    "toggleTheme": "切换深色或浅色主题"
+  },
+  "statusToolbar": {
+    "title": "状态工具栏",
+    "startSimulation": "启动 PLC 仿真",
+    "generateProgram": "为 Open PLC Runtime 生成程序",
+    "transferProgram": "将程序传输到 PLC"
+  },
+  "editorToolbar": {
+    "title": "编辑器工具栏",
+    "select": "选择对象",
+    "move": "移动视图",
+    "comment": "新建注释",
+    "variable": "新建变量",
+    "block": "新建功能块",
+    "connection": "新建连接"
+  }
+}

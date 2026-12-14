@@ -1,0 +1,13 @@
+{
+  "all": "全部",
+  "interface": "接口",
+  "input": "输入",
+  "output": "输出",
+  "inOut": "InOut",
+  "externals": "外部",
+  "variables": "变量",
+  "local": "本地",
+  "temp": "临时",
+  "description": "描述",
+  "addVariable": "添加变量"
+}

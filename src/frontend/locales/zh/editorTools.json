@@ -1,0 +1,30 @@
+{
+  "comment": {
+    "tooltip": "新建注释",
+    "label": "注释"
+  },
+  "powerRail": "新建电源轨",
+  "coil": "新建线圈",
+  "var": "VAR",
+  "placement": {
+    "title": {
+      "ld": "梯形图",
+      "fbd": "FBD"
+    },
+    "elements": {
+      "contact": "触点",
+      "contact-negated": "取反触点",
+      "contact-rising": "上升沿触点",
+      "contact-falling": "下降沿触点",
+      "coil": "线圈",
+      "coil-set": "置位线圈",
+      "coil-reset": "复位线圈",
+      "block": "功能块",
+      "input-variable": "输入变量",
+      "output-variable": "输出变量",
+      "connector": "连接符",
+      "continuation": "续行符",
+      "comment": "注释"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "errors": {
+    "readFile": {
+      "title": "读取文件失败！",
+      "description": "无法读取文件：{{filePath}}"
+    }
+  }
+}

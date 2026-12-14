@@ -1,0 +1,13 @@
+{
+  "title": "新建 POU",
+  "errors": {
+    "name": "POU 名称为必填项",
+    "type": "POU 类型为必填项",
+    "language": "语言为必填项"
+  },
+  "labels": {
+    "name": "POU 名称",
+    "type": "POU 类型",
+    "language": "语言"
+  }
+}

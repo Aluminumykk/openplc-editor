@@ -1,0 +1,15 @@
+{
+  "dialog": {
+    "title": "为新项目选择一个空目录"
+  },
+  "errors": {
+    "directoryNotEmpty": {
+      "title": "目录不为空",
+      "description": "所选文件夹非空，不能用于新建项目！"
+    },
+    "failedToCreateFile": {
+      "title": "创建文件失败",
+      "description": "无法创建新项目文件"
+    }
+  }
+}

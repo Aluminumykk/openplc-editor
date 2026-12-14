@@ -1,0 +1,14 @@
+{
+  "errors": {
+    "failedToSaveFile": {
+      "title": "保存文件失败",
+      "description": "无法保存项目"
+    }
+  },
+  "success": {
+    "successToSaveFile": {
+      "title": "文件保存成功",
+      "description": "项目保存成功"
+    }
+  }
+}

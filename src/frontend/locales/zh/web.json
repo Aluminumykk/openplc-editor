@@ -1,0 +1,49 @@
+{
+  "debugger": {
+    "notConnected": "调试与监视仅在 UE 内嵌编辑器中可用。"
+  },
+  "compiler": {
+    "notAvailable": "编译在 UE 宿主的运行时（rbcpp）中进行，浏览器构建不包含编译器。"
+  },
+  "device": {
+    "notSupported": "浏览器构建不支持直连设备。"
+  },
+  "simulator": {
+    "notAvailable": "独立浏览器构建中不含仿真器。"
+  },
+  "runtime": {
+    "notAvailable": "独立浏览器构建中不含目标运行时。"
+  },
+  "versionControl": {
+    "notAvailable": "版本控制仅对云端项目可用。"
+  },
+  "library": {
+    "codesysImportNeedsDesktop": "CODESYS .lib/.library 导入需使用桌面编辑器；请选择 .stlib 归档文件。",
+    "invalidStlib": "所选文件不是有效的 .stlib 归档。",
+    "installFailed": "安装失败",
+    "bundledCannotUninstall": "内置库「{{name}}」无法卸载"
+  },
+  "project": {
+    "cancelledTitle": "已取消",
+    "cancelledDescription": "未选择项目",
+    "cloudPublishUnsupported": "此构建无法发布到云端。",
+    "failedToOpen": "打开项目失败",
+    "unknownProject": "未知项目：{{path}}",
+    "openRecentTitle": "打开最近项目",
+    "noDirectoryPicker": "此浏览器无法选择本地目录，请从最近项目列表中选择。",
+    "invalidProjectTitle": "项目无效",
+    "invalidProjectDescription": "所选目录不是有效的 OpenPLC 项目（缺少 project.json）。",
+    "noProjectOpen": "未打开任何项目",
+    "saveFailed": "保存失败",
+    "createPouFailed": "创建 POU 失败",
+    "deletePouFailed": "删除 POU 失败",
+    "renamePouFailed": "重命名 POU 失败",
+    "deleteFailed": "删除失败",
+    "readFailed": "读取失败",
+    "downloadFailed": "下载失败",
+    "noFileSelected": "未选择文件",
+    "cannotResolvePath": "无法解析路径：{{path}}",
+    "cannotResolveFilePath": "无法解析文件路径：{{path}}",
+    "fileNotFound": "文件不存在：{{path}}"
+  }
+}

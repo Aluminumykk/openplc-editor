@@ -1,0 +1,87 @@
+{
+  "createProject": {
+    "success": {
+      "created": {
+        "status": 201,
+        "title": "项目已创建",
+        "description": "项目创建成功！\n现在可以为项目添加一个 POU，开始在 OpenPLC Editor 中工作"
+      }
+    },
+    "errors": {
+      "canceled": {
+        "status": 400,
+        "title": "操作已取消",
+        "description": "操作已被用户取消。"
+      },
+      "directoryNotEmpty": {
+        "status": 409,
+        "title": "目录不为空",
+        "description": "所选文件夹非空，不能用于新建项目！"
+      },
+      "internalError": {
+        "status": 500,
+        "title": "创建文件失败",
+        "description": "无法创建新项目文件"
+      }
+    }
+  },
+  "openProject": {
+    "success": {
+      "status": 200,
+      "title": "文件打开成功",
+      "description": "项目打开成功"
+    },
+    "errors": {
+      "canceled": {
+        "status": 400,
+        "title": "操作已取消",
+        "description": "操作已被用户取消。"
+      },
+      "readFile": {
+        "status": 500,
+        "title": "读取文件失败！",
+        "description": "无法读取文件。"
+      },
+      "readProject": {
+        "status": 500,
+        "title": "读取项目失败",
+        "description": "无法读取项目。请检查项目目录。"
+      },
+      "directoryNotFound": {
+        "status": 404,
+        "title": "目录不存在",
+        "description": "所选目录不存在。"
+      },
+      "invalidProjectDirectory": {
+        "status": 500,
+        "title": "项目目录无效",
+        "description": "所选目录不是有效的 OpenPLC 项目目录。"
+      },
+      "invalidProject": {
+        "status": 500,
+        "title": "项目无效",
+        "description": "所选项目不是有效的 OpenPLC 项目。"
+      }
+    }
+  },
+  "saveProject": {
+    "success": {
+      "successToSaveFile": {
+        "status": 200,
+        "message": "项目保存成功"
+      }
+    },
+    "errors": {
+      "failedToSaveFile": {
+        "status": 500,
+        "title": "保存文件失败",
+        "description": "无法保存项目"
+      },
+      "missingParams": {
+        "status": 409,
+        "title": "缺少参数",
+        "description": "缺少参数"
+      }
+    }
+  }
+}

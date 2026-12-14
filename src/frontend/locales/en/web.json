@@ -1,0 +1,49 @@
+{
+  "debugger": {
+    "notConnected": "Debugging and monitoring are only available inside the UE-embedded editor."
+  },
+  "compiler": {
+    "notAvailable": "Compilation runs in the UE-hosted runtime (rbcpp), not in the browser build."
+  },
+  "device": {
+    "notSupported": "Direct device connections are not available in the browser build."
+  },
+  "simulator": {
+    "notAvailable": "The simulator is not available in the standalone browser build."
+  },
+  "runtime": {
+    "notAvailable": "Runtime devices are not available in the standalone browser build."
+  },
+  "versionControl": {
+    "notAvailable": "Version control is only available for cloud projects."
+  },
+  "library": {
+    "codesysImportNeedsDesktop": "CODESYS .lib/.library import needs the desktop editor; choose a .stlib archive.",
+    "invalidStlib": "The selected file is not a valid .stlib archive.",
+    "installFailed": "Install failed",
+    "bundledCannotUninstall": "Bundled library \"{{name}}\" cannot be uninstalled"
+  },
+  "project": {
+    "cancelledTitle": "Cancelled",
+    "cancelledDescription": "No project selected",
+    "cloudPublishUnsupported": "This build cannot publish to a cloud.",
+    "failedToOpen": "Failed to open project",
+    "unknownProject": "Unknown project: {{path}}",
+    "openRecentTitle": "Open a recent project",
+    "noDirectoryPicker": "This browser cannot pick a local directory. Choose a project from the recent list instead.",
+    "invalidProjectTitle": "Invalid project",
+    "invalidProjectDescription": "The selected directory is not a valid OpenPLC project (no project.json).",
+    "noProjectOpen": "No project is open",
+    "saveFailed": "Save failed",
+    "createPouFailed": "Create POU failed",
+    "deletePouFailed": "Delete POU failed",
+    "renamePouFailed": "Rename POU failed",
+    "deleteFailed": "Delete failed",
+    "readFailed": "Read failed",
+    "downloadFailed": "Download failed",
+    "noFileSelected": "No file selected",
+    "cannotResolvePath": "Cannot resolve path: {{path}}",
+    "cannotResolveFilePath": "Cannot resolve file path: {{path}}",
+    "fileNotFound": "File not found: {{path}}"
+  }
+}

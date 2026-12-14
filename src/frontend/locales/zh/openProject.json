@@ -1,0 +1,15 @@
+{
+  "dialog": {
+    "title": "选择要打开的 PLC 项目"
+  },
+  "errors": {
+    "failedToOpenFile": {
+      "title": "打开文件失败",
+      "description": "无法打开项目文件"
+    },
+    "readFile": {
+      "title": "读取文件失败！",
+      "description": "无法读取文件：{{filePath}}"
+    }
+  }
+}

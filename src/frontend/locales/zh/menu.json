@@ -1,0 +1,84 @@
+{
+  "file": {
+    "label": "文件",
+    "submenu": {
+      "newProject": "新建项目",
+      "openProject": "打开项目",
+      "examples": {
+        "label": "教程与示例",
+        "submenu": {
+          "arduino": "1: Arduino_Cloud",
+          "blink": "2: Blink",
+          "blinkP1AM": "3: Blink_P1AM",
+          "multiLanguage": "4: Multi_Language",
+          "randomGeneratorPragma": "5: Random_Generator_Pragma",
+          "tcpSocket": "6: TCP_Socket",
+          "trafficLightFBD": "7: Traffic_Light_FBD"
+        }
+      },
+      "save": "保存文件",
+      "saveProject": "保存项目",
+      "retrieveProject": "从 PLC 取回项目…",
+      "saveAs": "另存为",
+      "closeTab": "关闭标签页",
+      "closeProject": "关闭项目",
+      "exportToPLCOpenXml": "导出为 PLCOpen XML",
+      "importFromPLCOpenXml": "导入 PLCopen XML",
+      "pageSetup": "页面设置",
+      "preview": "预览",
+      "print": "打印",
+      "updates": "检查更新",
+      "quit": "退出"
+    }
+  },
+  "edit": {
+    "label": "编辑",
+    "submenu": {
+      "undo": "撤销",
+      "redo": "重做",
+      "cut": "剪切",
+      "copy": "复制",
+      "paste": "粘贴",
+      "find": "查找",
+      "findNext": "查找下一个",
+      "findPrevious": "查找上一个",
+      "findInProject": "在项目中查找",
+      "addElement": {
+        "label": "添加元素",
+        "submenu": {
+          "function": "函数",
+          "functionBlock": "功能块",
+          "program": "程序",
+          "dataType": "数据类型",
+          "cExtension": "C 扩展"
+        }
+      },
+      "selectAll": "全选",
+      "delete": "删除",
+      "deletePou": "删除 POU/数据类型"
+    }
+  },
+  "display": {
+    "label": "显示",
+    "submenu": {
+      "refresh": "刷新",
+      "clearErrors": "清除错误",
+      "zoomIn": "放大",
+      "zoomOut": "缩小",
+      "switchPerspective": "切换视角",
+      "fullScreen": "全屏",
+      "resetPerspective": "重置视角",
+      "sortAlpha": "按字母排序",
+      "theme": "切换主题"
+    }
+  },
+  "help": {
+    "label": "帮助",
+    "submenu": {
+      "communitySupport": "社区支持",
+      "documentation": "文档",
+      "about": "关于"
+    }
+  },
+  "recent": "最近"
+}

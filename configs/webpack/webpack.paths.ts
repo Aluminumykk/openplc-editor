@@ -17,6 +17,7 @@ const srcNodeModulesPath = join(srcPath, 'node_modules')
 const distPath = join(appPath, 'dist')
 const distMainPath = join(distPath, 'main')
 const distRendererPath = join(distPath, 'renderer')
+const distWebPath = join(releasePath, 'web')
 
 const buildPath = join(releasePath, 'build')
 
@@ -36,6 +37,7 @@ export default {
   distPath,
   distMainPath,
   distRendererPath,
+  distWebPath,
   buildPath,
   typesPath,
 }
