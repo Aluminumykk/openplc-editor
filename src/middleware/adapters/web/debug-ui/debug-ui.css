@@ -1,0 +1,25 @@
+/*
+ * UPLC Web 调试 UI 样式（W2）。
+ *
+ * 注意：运行时实际注入的是 decorations.ts 里的 DEBUG_UI_CSS 字符串
+ * （installDebugUiStyles），本文件是同内容的可读镜像，供人读与后续
+ * 直接引入使用——改样式时两处一起改。
+ */
+
+/* 当前执行行：整行浅蓝背景（浅色主题） */
+.uplc-debug-current-line {
+  background: rgba(59, 130, 246, 0.16) !important;
+}
+/* 当前执行行：深色主题加深一档，保证可读 */
+.dark .uplc-debug-current-line {
+  background: rgba(59, 130, 246, 0.3) !important;
+}
+/* 断点：字形边距中的红点（浅色主题） */
+.uplc-debug-breakpoint {
+  background-image: radial-gradient(circle 5px at 50% 50%, #ef4444 96%, transparent 100%) !important;
+  cursor: pointer;
+}
+/* 断点：深色主题用亮一档的红 */
+.dark .uplc-debug-breakpoint {
+  background-image: radial-gradient(circle 5px at 50% 50%, #f87171 96%, transparent 100%) !important;
+}

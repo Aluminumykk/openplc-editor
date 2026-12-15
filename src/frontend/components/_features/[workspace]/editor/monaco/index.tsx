@@ -766,6 +766,10 @@ const MonacoEditor = (props: monacoEditorProps): ReturnType<typeof PrimitiveEdit
 
     if (!editorInstance || !monacoInstance) return
 
+    // 平台层装饰桥：把编辑器实例广播给 web 调试 UI（断点字形/当前行高亮），
+    // 监听方见 src/middleware/adapters/web/debug-ui/decorations.ts。
+    window.dispatchEvent(new CustomEvent('uplc-monaco-editor', { detail: editorInstance }))
+
     const model = editorInstance.getModel()
     if (model) {
       const storePou = store.getState().project.data.pous.find((p) => p.name === name)
