@@ -170,6 +170,9 @@ export const DefaultWorkspaceActivityBar = ({ zoom }: DefaultWorkspaceActivityBa
 
   useEffect(() => {
     if (deviceConnectionStatus === 'connected') return
+    // 会话骑在（正在运行的）仿真器上时与设备连接无关——设备断开不应停它。
+    // web 端设备口恒为 disconnected，无此护栏仿真器调试建链即被误杀。
+    if (simulator.isRunning()) return
     if (!debugSessionRidesDeviceRef.current) return
     if (!store.getState().workspace.isDebuggerVisible) return
 
@@ -179,7 +182,7 @@ export const DefaultWorkspaceActivityBar = ({ zoom }: DefaultWorkspaceActivityBa
     })
     debugSessionRidesDeviceRef.current = false
     void debugSession.stopSession()
-  }, [deviceConnectionStatus, debugSession, addLog, store])
+  }, [deviceConnectionStatus, debugSession, addLog, store, simulator])
 
   const prevIsSimulatorBoardRef = useRef(isSimulatorBoard)
   useEffect(() => {
