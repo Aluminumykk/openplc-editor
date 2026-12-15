@@ -1,4 +1,16 @@
 {
+  "debug": {
+    "start": "开始调试",
+    "step": "单步",
+    "stepOver": "步过",
+    "stepOut": "步出",
+    "resume": "继续",
+    "stop": "停止",
+    "evaluatePlaceholder": "输入表达式，回车求值",
+    "stateStopped": "已停止",
+    "stateRunning": "运行中",
+    "stateIdle": "就绪"
+  },
   "debugger": {
     "notConnected": "调试与监视仅在 UE 内嵌编辑器中可用。",
     "projectUnavailable": "没有可仿真的打开项目，请先打开一个工程。",
