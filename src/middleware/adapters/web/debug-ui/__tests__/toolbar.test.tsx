@@ -212,12 +212,12 @@ describe('DebugToolbar 按钮禁用矩阵', () => {
     expect(button(t('debug.evaluate')).disabled).toBe(true)
   })
 
-  it('激活且运行中（stopped=false）：仅"继续"可用（"开始/暂停"与调试态互斥）', () => {
+  it('激活且运行中（stopped=false）："继续"/"暂停"可用（⏹ = 打断链式执行的出口），开始/单步族/求值禁用', () => {
     render(<DebugToolbar />)
     pushState(RUNNING)
 
     expect(button(t('debug.start')).disabled).toBe(true)
-    expect(button(t('debug.pause')).disabled).toBe(true)
+    expect(button(t('debug.pause')).disabled).toBe(false)
     for (const label of [t('debug.step'), t('debug.stepOver'), t('debug.stepOut')]) {
       expect(button(label).disabled).toBe(true)
     }
@@ -225,12 +225,12 @@ describe('DebugToolbar 按钮禁用矩阵', () => {
     expect(button(t('debug.evaluate')).disabled).toBe(true)
   })
 
-  it('激活且停止：单步族/继续/求值可用，"开始/暂停"禁用', () => {
+  it('激活且停止：单步族/继续/求值/暂停可用，"开始"禁用', () => {
     render(<DebugToolbar />)
     pushState(STOPPED)
 
     expect(button(t('debug.start')).disabled).toBe(true)
-    expect(button(t('debug.pause')).disabled).toBe(true)
+    expect(button(t('debug.pause')).disabled).toBe(false)
     for (const label of [t('debug.step'), t('debug.stepOver'), t('debug.stepOut'), t('debug.resume')]) {
       expect(button(label).disabled).toBe(false)
     }

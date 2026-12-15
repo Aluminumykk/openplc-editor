@@ -2,10 +2,11 @@
  * debug-session 单测（工位 W1，共用会话架构版）。
  *
  * 假仿真句柄（SimSessionAccess）+ 假会话注入。覆盖：开始需仿真在跑 /
- * 暂停+debugBegin / 单步推进 / 步过 / 步出 / completed 自动恢复扫描并退出
- * 调试态 / ⏹ 只暂停不销毁 / 会话死清理 / 断点（无会话记录 + start 补同步、
- * 当前文件生效、跨文件只记录、停点文件变化重同步）/ 行映射与坐标换算
- * （手写源 + 真实转译器输出）/ evaluate / stop / 订阅退订。
+ * 暂停+debugBegin / 单步推进 / 步过 / 步出 / completed 链式跨周期（断点间
+ * 续跑、⏹ epoch 打断、当前文件无可生效断点才退出调试态）/ ⏹ 只暂停不销毁 /
+ * 会话死清理 / 断点（无会话记录 + start 补同步、当前文件生效、跨文件只记录、
+ * 停点文件变化重同步）/ 行映射与坐标换算（手写源 + 真实转译器输出）/
+ * evaluate / stop / 订阅退订。
  */
 
 import type { PLCProjectData } from '../../../shared/ports/types'
@@ -31,6 +32,8 @@ interface FakeSession {
   failNextStep(error: Error): void
   /** debugBegin 抛此错误。 */
   failBegin(error: Error): void
+  /** 下一个步进类调用挂起，直到返回的 resolve 被调用（链式中断测试用）。 */
+  deferNextStep(): { resolve: (result: DebugStepResult) => void }
   setEvaluate(value: unknown): void
   failEvaluate(error: Error): void
   isDestroyed(): boolean
@@ -45,14 +48,26 @@ function createFakeSession(): FakeSession {
   let evaluateValue: unknown = null
   let nextEvaluateError: Error | null = null
   let destroyed = false
+  let deferred: { resolve: (result: DebugStepResult) => void } | null = null
 
-  const takeStep = (): DebugStepResult => {
+  const takeStep = (): DebugStepResult | Promise<DebugStepResult> => {
     if (nextStepError !== null) {
       const error = nextStepError
       nextStepError = null
       throw error
     }
-    return stepQueue.shift() ?? { cycle: 0, line: null, column: null, completed: false }
+    const queued = stepQueue.shift()
+    if (queued !== undefined) {
+      return queued
+    }
+    if (deferred !== null) {
+      const pending = deferred
+      deferred = null
+      return new Promise<DebugStepResult>((resolve) => {
+        pending.resolve = resolve
+      })
+    }
+    return { cycle: 0, line: null, column: null, completed: false }
   }
 
   const session: WasmSession = {
@@ -126,6 +141,12 @@ function createFakeSession(): FakeSession {
     calls,
     added,
     queue: (result) => stepQueue.push(result),
+    deferNextStep: () => {
+      const gate: { resolve: (result: DebugStepResult) => void } = { resolve: () => undefined }
+      deferred = gate
+      // takeStep 里 new Promise 的 executor 同步执行，返回前 resolve 已就位。
+      return gate
+    },
     failNextStep: (error) => {
       nextStepError = error
     },
@@ -317,7 +338,7 @@ describe('start', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 步进（state.line 为编辑器坐标；completed 自动恢复扫描并退出调试态）
+// 步进（state.line 为编辑器坐标；completed 链式跨周期直到断点停住/⏹/会话死）
 // ---------------------------------------------------------------------------
 
 describe('步进', () => {
@@ -364,6 +385,87 @@ describe('步进', () => {
     const state = await session.resume()
     expect(sim.resumeCount).toBe(0)
     expect(state).toMatchObject({ stopped: true, line: 1, file: 'Main', cycle: 5 })
+  })
+
+  it('⏩ 断点间链式跨周期：completed 后续跑下一周期直到断点停住', async () => {
+    const { session, fake, sim } = createHarness()
+    await session.start()
+    // 当前文件有断点 → resume 的 completed 必须链下去。
+    session.toggleBreakpoint(1, 'Main')
+    // 第一周期跑完（completed），第二周期停在断点（拼接 19 行 = Main body 首行）。
+    fake.queue({ cycle: 6, line: null, column: null, completed: true })
+    fake.queue({ cycle: 7, line: 19, column: 3, completed: false })
+
+    const state = await session.resume()
+
+    expect(fake.calls.filter((call) => call === 'debugContinue')).toHaveLength(2)
+    expect(sim.resumeCount).toBe(0)
+    expect(state).toMatchObject({ active: true, stopped: true, line: 1, file: 'Main', cycle: 7 })
+  })
+
+  it('⏩ 链式中被 ⏹ 打断：epoch 中止，退出调试态，不再下发步进', async () => {
+    const { session, fake, sim } = createHarness()
+    await session.start()
+    session.toggleBreakpoint(1, 'Main')
+    // 第一周期 completed；第二周期的 continue 挂起，期间用户按 ⏹。
+    fake.queue({ cycle: 8, line: null, column: null, completed: true })
+    const gate = fake.deferNextStep()
+
+    const pending = session.resume()
+    // 等链式循环发出第二次 continue（挂起中）。
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(fake.calls.filter((call) => call === 'debugContinue')).toHaveLength(2)
+
+    await session.stop()
+    gate.resolve({ cycle: 9, line: 19, column: 3, completed: false })
+    const state = await pending
+
+    expect(state.active).toBe(false)
+    expect(sim.resumeCount).toBe(0)
+    // ⏹ 之后再无步进调用。
+    expect(fake.calls.filter((call) => call === 'debugContinue')).toHaveLength(2)
+  })
+
+  it('⏩ 链式中仿真被停（会话死）：链中止，清调试态报 error', async () => {
+    const { session, fake, sim } = createHarness()
+    await session.start()
+    session.toggleBreakpoint(1, 'Main')
+    fake.queue({ cycle: 10, line: null, column: null, completed: true })
+    const gate = fake.deferNextStep()
+
+    const pending = session.resume()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    sim.session = null
+    gate.resolve({ cycle: 11, line: 19, column: 3, completed: false })
+    const state = await pending
+
+    expect(state.active).toBe(false)
+  })
+
+  it('单步跨周期：completed 后链一步，停在下周期首语句', async () => {
+    const { session, fake } = createHarness()
+    await session.start()
+    fake.queue({ cycle: 12, line: null, column: null, completed: true })
+    fake.queue({ cycle: 13, line: 19, column: 3, completed: false })
+
+    const state = await session.step()
+
+    expect(fake.calls.filter((call) => call === 'debugStep')).toHaveLength(2)
+    expect(state).toMatchObject({ active: true, stopped: true, line: 1, file: 'Main', cycle: 13 })
+  })
+
+  it('跨文件断点（当前调试文件无）+ completed：不链，退出调试态', async () => {
+    const { session, fake, sim } = createHarness()
+    await session.start()
+    // 断点都在 Helper（未同步到当前文件 Main 的会话断点集）→ 无可停之处。
+    session.toggleBreakpoint(1, 'Helper')
+    fake.queue({ cycle: 14, line: null, column: null, completed: true })
+
+    const state = await session.resume()
+
+    expect(fake.calls.filter((call) => call === 'debugContinue')).toHaveLength(1)
+    expect(sim.resumeCount).toBe(1)
+    expect(state).toEqual({ active: false, stopped: false, line: null, file: null, cycle: 14 })
   })
 
   it('completed 退出后再步进：非调试态 no-op（不驱动会话）', async () => {

@@ -80,9 +80,12 @@ interface ControlDef {
 
 /**
  * 禁用矩阵（simRunning = 仿真会话存活，扫描循环可能正被调试/暂停停着）：
- * - ▶ 开始 / ⏹ 暂停：仿真在跑且非调试态才可用（两者互斥于调试态）。
+ * - ▶ 开始：仿真在跑且非调试态才可用。
  * - 单步族：调试态且停在语句上。
- * - ⏩ 继续：调试态（debugContinue）或非调试态且仿真在跑（恢复扫描）。
+ * - ⏩ 继续：调试态（debugContinue，断点间链式运行）或非调试态且仿真在跑
+ *   （恢复扫描）。
+ * - ⏹ 暂停：仿真在跑即可用——调试态下它是打断链式执行的出口（epoch 中止），
+ *   语义 = 暂停扫描循环 + 退出调试态（会话保留，销毁唯一入口 = 仿真停止）。
  */
 const CONTROLS: ControlDef[] = [
   { key: 'start', glyph: '▶', label: 'debug.start', disabled: (a, _s, simRunning) => a || !simRunning, run: (s) => s.start() },
@@ -90,7 +93,7 @@ const CONTROLS: ControlDef[] = [
   { key: 'stepOver', glyph: '⤳', label: 'debug.stepOver', disabled: (a, s) => !a || !s, run: (s) => s.stepOver() },
   { key: 'stepOut', glyph: '↥', label: 'debug.stepOut', disabled: (a, s) => !a || !s, run: (s) => s.stepOut() },
   { key: 'resume', glyph: '⏩', label: 'debug.resume', disabled: (a, _s, simRunning) => !a && !simRunning, run: (s) => s.resume() },
-  { key: 'stop', glyph: '⏹', label: 'debug.pause', disabled: (a, _s, simRunning) => a || !simRunning, run: (s) => s.stop() },
+  { key: 'stop', glyph: '⏹', label: 'debug.pause', disabled: (_a, _s, simRunning) => !simRunning, run: (s) => s.stop() },
 ]
 
 export function DebugToolbar(): JSX.Element {

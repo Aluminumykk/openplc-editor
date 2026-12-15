@@ -10,8 +10,10 @@
  * - ▶ start()：需仿真在跑（isSimScanRunning，否则 state.error='仿真未运行'
  *   并 reject）→ 暂停扫描循环 → 同一会话 debugBegin()（停在扫描入口）。
  * - 单步族 / ⏩：debugStep / debugStepOver / debugStepOut / debugContinue；
- *   completed=true（本周期语句跑完）→ 自动恢复扫描循环并退出调试态（回到
- *   连续运行）。
+ *   completed=true（本周期语句跑完）**不退出调试态**——链式续跑下一周期
+ *   （rbcpp debug_run 周期完成后自动进入下一周期），直到断点停住、用户 ⏹
+ *   （epoch 中止）、会话死；仅 ⏩ 且当前文件无可生效断点时才退出调试态恢复
+ *   连续扫描（无可停之处）。链式期间呈运行态（stopped=false，⏹ 可打断）。
  * - ⏹ stop()（语义=暂停，方法名保留少改工具栏）：只暂停扫描循环，会话保留，
  *   退出调试态；非调试态下暂停后可再 ▶（重新 debugBegin）或 ⏩（恢复扫描）。
  * - 会话死（仿真被停 / 超时）：调试态自动清（active=false + error）。
@@ -53,9 +55,9 @@ import type { DebugStepResult, WasmSession } from './wasm'
 
 /** 调试会话状态快照。line/file 为编辑器坐标（见文件头「坐标系约定」）。 */
 export interface StatementDebugState {
-  /** 调试态生效（start 成功后 true；stop / completed 自动退出 / 会话死后 false）。 */
+  /** 调试态生效（start 成功后 true；stop / 会话死后 false；completed 不退出）。 */
   active: boolean
-  /** 停在语句边界等待指令（completed 自动退出后 false）。 */
+  /** 停在语句边界等待指令（链式跨周期运行中为 false）。 */
   stopped: boolean
   /** 当前停点：编辑器行号（state.file 的 POU 模型内行号，body 首行 = 1）；未停点或定位不到为 null。 */
   line: number | null
@@ -77,7 +79,7 @@ export interface WebDebugSession {
   step(): Promise<StatementDebugState>
   stepOver(): Promise<StatementDebugState>
   stepOut(): Promise<StatementDebugState>
-  /** 调试态 = debugContinue；非调试态 = 恢复扫描循环。completed 时自动恢复连续运行。 */
+  /** 调试态 = debugContinue（断点间链式跨周期运行，直到停住或 ⏹）；非调试态 = 恢复扫描循环。 */
   resume(): Promise<StatementDebugState>
   /** 增/删断点（同 file+line 再 toggle 即删）；line 为编辑器行号；返回增删后的「已设置」状态。 */
   toggleBreakpoint(line: number, file: string): boolean
@@ -371,6 +373,7 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
     }
     starting = true
     try {
+      epoch += 1
       setState(idleState())
       if (!sim.isScanRunning()) {
         throw failAndReject('仿真未运行')
@@ -411,11 +414,29 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
 
   async function stop(): Promise<void> {
     // 语义 = 暂停：只停扫描循环，会话保留（销毁唯一入口 = 仿真停止），退出调试态。
+    // epoch +1：在途的跨周期链式执行（⏩ 断点间运行）下一步即自行中止。
+    epoch += 1
     await sim.pauseScan()
     setState(idleState())
   }
 
   type StepKind = 'step' | 'stepOver' | 'stepOut' | 'resume'
+
+  /** 调试用代际：⏹ 暂停 / 重新 start 后，在途的跨周期链式执行必须中止。 */
+  let epoch = 0
+
+  const callStep = (session: WasmSession, kind: StepKind): Promise<DebugStepResult> =>
+    kind === 'step'
+      ? session.debugStep()
+      : kind === 'stepOver'
+        ? session.debugStepOver()
+        : kind === 'stepOut'
+          ? session.debugStepOut()
+          : session.debugContinue()
+
+  /** resume 链下去是否"有可能停住"：当前调试文件有已同步到会话的断点。 */
+  const hasEffectiveBreakpoint = (file: string | null): boolean =>
+    file !== null && breakpoints.some((breakpoint) => breakpoint.file === file)
 
   async function runStep(kind: StepKind): Promise<StatementDebugState> {
     if (!state.active) {
@@ -425,6 +446,8 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
       }
       return { ...state }
     }
+    const myEpoch = epoch
+    const runFile = state.file
     const current = sim.getActiveSession()
     if (current === null) {
       // 调试中仿真被停：会话死清理。
@@ -432,21 +455,39 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
     }
     let result: DebugStepResult
     try {
-      const pending =
-        kind === 'step'
-          ? current.debugStep()
-          : kind === 'stepOver'
-            ? current.debugStepOver()
-            : kind === 'stepOut'
-              ? current.debugStepOut()
-              : current.debugContinue()
-      result = await pending
+      result = await callStep(current, kind)
+      // 标准调试器语义：completed（本周期跑完）**不退出调试态**——接着跑下一
+      // 周期（rbcpp debug_run 周期完成后自动进入下一周期），直到断点停住、用户
+      // ⏹（epoch 变化）、会话死、或 resume 且当前文件无可生效断点（没必要链）。
+      // 链式期间对外呈运行态（stopped=false，⏹ 可点来打断）。
+      let chain = 0
+      while (
+        result.completed &&
+        epoch === myEpoch &&
+        sim.getActiveSession() !== null &&
+        (kind !== 'resume' || hasEffectiveBreakpoint(runFile))
+      ) {
+        chain += 1
+        if (chain > 10_000) {
+          return setState({ ...idleState(), error: '跨周期链式执行超过上限' })
+        }
+        setState({ active: true, stopped: false, line: null, file: null, cycle: result.cycle })
+        result = await callStep(current, kind)
+      }
     } catch (error) {
       // 会话死（WasmSessionError 等）：active=false + error。
       return setState({ ...idleState(), error: errorMessage(error) })
     }
+    if (epoch !== myEpoch) {
+      // ⏹ 已把状态收掉：不覆盖。
+      return { ...state }
+    }
+    if (sim.getActiveSession() === null) {
+      // 链式期间仿真被停（会话死）：清调试态报 error。
+      return setState({ ...idleState(), error: '仿真会话已不存在' })
+    }
     if (result.completed) {
-      // 本周期语句跑完：自动恢复扫描循环并退出调试态（回到连续运行）。
+      // resume 且无可生效断点：无可停之处——退出调试态，恢复连续扫描。
       await sim.resumeScan()
       return setState({ active: false, stopped: false, line: null, file: null, cycle: result.cycle })
     }
