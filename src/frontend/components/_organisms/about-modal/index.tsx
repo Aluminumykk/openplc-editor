@@ -33,15 +33,20 @@ const AboutModal = () => {
   const closeModal = () => {
     setModalOpen('aboutOpenPlc', false)
   }
-  const title = `${typeof APP_NAME !== 'undefined' ? APP_NAME : 'OpenPLC'} ${APP_VERSION}`
+  const title = `${typeof APP_NAME !== 'undefined' ? APP_NAME : 'UPLC Editor'} ${APP_VERSION}`
   const releaseDate = `Release: ${typeof BUILD_DATE !== 'undefined' ? BUILD_DATE : ''}`
-  const description = 'Open Source IDE for the OpenPLC Runtime, compliant with the IEC 61131-3 international standard.'
+  // Fork 身份与 GPL 归属：随 fork 公开分发时，About 必须指回我们的源码仓（GPL-3.0
+  // 分发义务）并保留上游署名。下方按钮全部有真实动作（上游/许可/源代码外链）。
+  const description =
+    'OpenPLC Editor 的 fork，为 UPLC/USCADA 自动化游戏定制（纯 Web PLC IDE，IEC 61131-3）。GPL-3.0-only。'
   const copyrightYear = new Date().getFullYear()
-  const copyright = `\u00A9 ${copyrightYear} Autonomy®`
-  const linkUrl = 'https://autonomylogic.com'
+  const copyright = `© ${copyrightYear} UPLC Contributors · 基于 OpenPLC Editor（© Autonomy®）`
+  const repoUrl = 'https://github.com/Aluminumykk/openplc-editor'
+  const upstreamUrl = 'https://github.com/Autonomy-Logic/openplc-editor'
+  const licenseUrl = `${repoUrl}/blob/main/LICENSE`
 
-  const handleOpenAboutLink = () => {
-    void system.openExternalLink(linkUrl)
+  const openExternal = (url: string) => {
+    void system.openExternalLink(url)
   }
 
   const [isAboutOpen, setIsAboutOpen] = useState(false)
@@ -78,18 +83,31 @@ const AboutModal = () => {
           </div>
           <p className='mt-4'>{copyright}</p>
           <p className='mt-4'>
-            <button onClick={() => void handleOpenAboutLink()} className='text-[#0464fb] underline'>
-              {linkUrl}
+            <button onClick={() => openExternal(repoUrl)} className='text-[#0464fb] underline'>
+              {repoUrl}
             </button>
           </p>
         </div>
 
         <div className='my-4 flex justify-center gap-3 text-sm font-medium dark:text-neutral-100'>
-          {['Credits', 'License', 'Sponsors', 'Close'].map((label, index) => (
-            <button key={index} className='h-8 w-20 rounded-md bg-neutral-100 dark:bg-neutral-850' onClick={closeModal}>
-              {label}
-            </button>
-          ))}
+          <button
+            className='h-8 w-20 rounded-md bg-neutral-100 dark:bg-neutral-850'
+            onClick={() => openExternal(upstreamUrl)}
+          >
+            上游项目
+          </button>
+          <button
+            className='h-8 w-20 rounded-md bg-neutral-100 dark:bg-neutral-850'
+            onClick={() => openExternal(licenseUrl)}
+          >
+            GPL 许可
+          </button>
+          <button className='h-8 w-20 rounded-md bg-neutral-100 dark:bg-neutral-850' onClick={() => openExternal(repoUrl)}>
+            源代码
+          </button>
+          <button className='h-8 w-20 rounded-md bg-neutral-100 dark:bg-neutral-850' onClick={closeModal}>
+            关闭
+          </button>
         </div>
       </ModalContent>
     </Modal>
