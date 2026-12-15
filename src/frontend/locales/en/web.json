@@ -56,6 +56,10 @@
     "noFileSelected": "No file selected",
     "cannotResolvePath": "Cannot resolve path: {{path}}",
     "cannotResolveFilePath": "Cannot resolve file path: {{path}}",
-    "fileNotFound": "File not found: {{path}}"
+    "fileNotFound": "File not found: {{path}}",
+    "storage": {
+      "browser": "Browser storage",
+      "folderPrefix": "Folder"
+    }
   }
 }

@@ -56,6 +56,10 @@
     "noFileSelected": "未选择文件",
     "cannotResolvePath": "无法解析路径：{{path}}",
     "cannotResolveFilePath": "无法解析文件路径：{{path}}",
-    "fileNotFound": "文件不存在：{{path}}"
+    "fileNotFound": "文件不存在：{{path}}",
+    "storage": {
+      "browser": "浏览器存储",
+      "folderPrefix": "📁 文件夹"
+    }
   }
 }
