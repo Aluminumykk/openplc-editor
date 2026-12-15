@@ -2,6 +2,7 @@ import { ComponentPropsWithoutRef } from 'react'
 
 import { useWindow } from '../../../../middleware/shared/providers'
 import { WarningIcon } from '../../../assets/icons/interface/Warning'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import { Modal, ModalContent } from '../../_molecules/modal'
 
@@ -40,7 +41,7 @@ const QuitApplicationModal = ({ isOpen, ...rest }: QuitApplicationModalProps) =>
           <WarningIcon className='mr-2 mt-2 h-[73px] w-[73px]' />
           <div>
             <p className='text-m w-full text-center font-bold text-gray-600 dark:text-neutral-100'>
-              Are you sure you want to quit the application?
+              {i18n.t('workspace:modals.quitApp.question')}
             </p>
           </div>
           <div className='flex w-[200px] flex-col gap-1 space-y-2 text-sm'>
@@ -48,13 +49,13 @@ const QuitApplicationModal = ({ isOpen, ...rest }: QuitApplicationModalProps) =>
               onClick={handleCloseApplication}
               className='w-full rounded-lg bg-brand px-4 py-2 text-center font-medium text-white'
             >
-              Yes
+              {i18n.t('workspace:modals.quitApp.yes')}
             </button>
             <button
               onClick={() => handleCancelModal()}
               className='w-full rounded-md bg-neutral-100 px-4 py-2 font-medium dark:bg-neutral-850 dark:text-neutral-100'
             >
-              No
+              {i18n.t('workspace:modals.quitApp.no')}
             </button>
           </div>
         </div>

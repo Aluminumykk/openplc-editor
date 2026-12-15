@@ -58,10 +58,10 @@
     "ticks": "ticks",
     "stale": "(stale)",
     "staleTitle": "No data received for >2s",
-    "second": "{{count}} second",
-    "seconds": "{{count}} seconds",
-    "minute": "{{count}} minute",
-    "minutes": "{{count}} minutes"
+    "second": "{{n}} second",
+    "seconds": "{{n}} seconds",
+    "minute": "{{n}} minute",
+    "minutes": "{{n}} minutes"
   },
   "tree": {
     "branch": {
@@ -160,8 +160,8 @@
       "title": "Retrieve Project from PLC",
       "intro": "Choose a device to retrieve its stored project. Retrieving requires an administrator account on that device.",
       "searching": "Searching for devices...",
-      "deviceCountOne": "{{count}} device",
-      "deviceCountMany": "{{count}} devices",
+      "deviceCountOne": "{{n}} device",
+      "deviceCountMany": "{{n}} devices",
       "refresh": "Refresh",
       "looking": "Looking...",
       "noDevices": "No devices found. Check the network and try Refresh.",
@@ -169,8 +169,8 @@
       "projectUnknown": "project unknown",
       "notAvailable": "Retrieving a project is not available on this platform.",
       "couldNotSearch": "Could not search for devices.",
-      "installedOne": "Installed {{count}} library",
-      "installedMany": "Installed {{count}} libraries",
+      "installedOne": "Installed {{n}} library",
+      "installedMany": "Installed {{n}} libraries",
       "someLibrariesFailed": "Some libraries could not be installed",
       "notInstalledHere": "Not installed here: {{names}}.",
       "differingLibraries": "Installed but different from what this project was built with: {{names}}. Building without updating them produces a different program.",
@@ -224,6 +224,123 @@
       "exporting": "Exporting…",
       "back": "Back",
       "export": "Export"
+    },
+    "installLibraries": {
+      "title": "Install libraries",
+      "introOne": "The following library will be downloaded and installed:",
+      "introMany": "{{n}} libraries will be downloaded and installed:",
+      "authorBy": "by {{author}}",
+      "cancel": "Cancel",
+      "confirm": "Confirm install",
+      "installingOne": "Installing {{n}} library...",
+      "installingMany": "Installing {{n}} libraries...",
+      "failed": "Install failed",
+      "close": "Close",
+      "retry": "Retry",
+      "complete": "Install complete",
+      "finishedWithErrors": "Install finished with errors",
+      "succeeded": "{{n}} succeeded",
+      "failedCount": ", {{n}} failed",
+      "installed": "installed",
+      "failedStatus": "failed",
+      "done": "Done"
+    },
+    "missingLibraries": {
+      "title": "Missing libraries",
+      "bodyOne": "This project enables 1 library that is not installed on this system. The project will load, but compilation will fail until it is available.",
+      "bodyMany": "This project enables {{n}} libraries that are not installed on this system. The project will load, but compilation will fail until they are available.",
+      "openManager": "Open Library Manager",
+      "searchInternet": "Search the internet…",
+      "comingSoon": "Coming soon — online library search is not yet available.",
+      "dismiss": "Dismiss"
+    },
+    "serverIpMismatch": {
+      "title": "Server IP Address Mismatch",
+      "description": "The following servers are configured with IP addresses that don't exist on the target device:",
+      "availableIps": "Available interfaces on device:",
+      "switchAll": "Switch to All Interfaces (0.0.0.0)",
+      "continueAnyway": "Continue Anyway",
+      "cancelCompilation": "Cancel Compilation"
+    },
+    "connectionLost": {
+      "title": "Runtime Connection Lost",
+      "heading": "Connection to runtime lost",
+      "bodyPrefix": "The connection to ",
+      "bodySuffix": " has been lost after multiple failed attempts. Please check that the runtime is running and accessible.",
+      "ok": "OK",
+      "unknown": "Unknown"
+    },
+    "quitApp": {
+      "question": "Are you sure you want to quit the application?",
+      "yes": "Yes",
+      "no": "No"
+    },
+    "deviceSwitch": {
+      "line1": "Switching devices will disconnect you from the runtime.",
+      "line2": "Do you want to continue?",
+      "switchDevice": "Switch Device",
+      "cancel": "Cancel"
+    },
+    "plcopenImport": {
+      "title": "Import PLCopen XML?",
+      "description": "Importing a PLCopen XML file will overwrite the entire currently open project. This cannot be undone.",
+      "importButton": "Import PLCopen XML",
+      "cancel": "Cancel"
+    },
+    "createUser": {
+      "passwordRequired": "Password is required",
+      "failedCreate": "Failed to create user: {{error}}",
+      "unknownError": "Unknown error",
+      "createdLoginFailed": "User created but login failed: {{error}}",
+      "errorPrefix": "Error: {{error}}",
+      "title": "Create First User",
+      "description": "This OpenPLC Runtime has no users registered. Please create the first user account.",
+      "submit": "Create User"
+    },
+    "catalog": {
+      "title": "Browse Public Libraries",
+      "intro": "Discover and install community-published OpenPLC libraries.",
+      "searchPlaceholder": "Search by name, author, or description...",
+      "sortPopular": "Sort: Popularity",
+      "sortName": "Sort: Name",
+      "loading": "Loading public catalog...",
+      "couldNotLoad": "Could not load catalog.",
+      "retry": "Retry",
+      "emptyAll": "No libraries have been published yet.",
+      "emptySearch": "No results for your search.",
+      "noDescription": "No description.",
+      "installed": "installed",
+      "authorBy": "by {{author}}",
+      "downloads": "{{n}} downloads",
+      "stars": "{{n}} stars",
+      "selectPrompt": "Select one or more libraries to install.",
+      "selected": "{{n}} selected.",
+      "cancel": "Cancel",
+      "install": "Install",
+      "notAvailable": "Public catalog is not available on this platform build."
+    },
+    "userForm": {
+      "username": "Username",
+      "usernamePlaceholder": "Enter username",
+      "role": "Role",
+      "newPassword": "New password",
+      "password": "Password",
+      "passwordPlaceholder": "Enter password",
+      "confirmPassword": "Confirm password",
+      "confirmPlaceholder": "Confirm password",
+      "currentPassword": "Current password",
+      "currentPlaceholder": "Enter your current password",
+      "saving": "Saving...",
+      "cancel": "Cancel",
+      "usernameRequired": "Username is required",
+      "passwordRequired": "Password is required",
+      "passwordsMismatch": "Passwords do not match",
+      "currentPasswordRequired": "Your current password is required to change the password",
+      "noChanges": "No changes to save"
+    },
+    "pageSetup": {
+      "title": "Page Setup",
+      "done": "Done"
     }
   },
   "variablesTable": {

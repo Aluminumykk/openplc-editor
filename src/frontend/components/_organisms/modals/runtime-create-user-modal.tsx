@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 import { useRuntime } from '../../../../middleware/shared/providers'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import { getErrorMessage } from '../../../utils/get-error-message'
 import { RuntimeUserModal, type RuntimeUserModalSubmit } from './runtime-user-modal'
@@ -29,11 +30,13 @@ const RuntimeCreateUserModal = () => {
   }, [isOpen])
 
   const handleSubmit = async ({ username, password }: RuntimeUserModalSubmit): Promise<string | null> => {
-    if (!password) return 'Password is required'
+    if (!password) return i18n.t('workspace:modals.createUser.passwordRequired')
     try {
       const result = await runtime.createUser({ username, password })
       if (!result.success) {
-        return 'Failed to create user: ' + (result.error || 'Unknown error')
+        return i18n.t('workspace:modals.createUser.failedCreate', {
+          error: result.error || i18n.t('workspace:modals.createUser.unknownError'),
+        })
       }
       const loginResult = await runtime.login({ username, password })
       if (loginResult.success && loginResult.accessToken) {
@@ -54,9 +57,11 @@ const RuntimeCreateUserModal = () => {
         succeededRef.current = true
         return null
       }
-      return 'User created but login failed: ' + (loginResult.error || 'Unknown error')
+      return i18n.t('workspace:modals.createUser.createdLoginFailed', {
+        error: loginResult.error || i18n.t('workspace:modals.createUser.unknownError'),
+      })
     } catch (err) {
-      return 'Error: ' + getErrorMessage(err)
+      return i18n.t('workspace:modals.createUser.errorPrefix', { error: getErrorMessage(err) })
     }
   }
 
@@ -77,9 +82,9 @@ const RuntimeCreateUserModal = () => {
       open={isOpen}
       onOpenChange={handleOpenChange}
       mode='bootstrap'
-      title='Create First User'
-      description='This OpenPLC Runtime has no users registered. Please create the first user account.'
-      submitLabel='Create User'
+      title={i18n.t('workspace:modals.createUser.title')}
+      description={i18n.t('workspace:modals.createUser.description')}
+      submitLabel={i18n.t('workspace:modals.createUser.submit')}
       onSubmit={handleSubmit}
     />
   )

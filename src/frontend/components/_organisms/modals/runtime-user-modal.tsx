@@ -7,6 +7,7 @@ import {
   RUNTIME_ROLE_LABELS,
   RUNTIME_USER_ROLES,
 } from '../../../../middleware/shared/utils/runtime-users/roles'
+import { i18n } from '../../../locales/i18n'
 import { Label } from '../../_atoms/label'
 import { Modal, ModalContent, ModalTitle } from '../../_molecules/modal'
 
@@ -119,27 +120,27 @@ const RuntimeUserModal = (props: RuntimeUserModalProps) => {
     const roleChanged = showRole ? role !== initialRole : false
 
     if (!usernameTrimmed) {
-      setError('Username is required')
+      setError(i18n.t('workspace:modals.userForm.usernameRequired'))
       return
     }
 
     if (passwordChanged) {
       if (!password) {
-        setError('Password is required')
+        setError(i18n.t('workspace:modals.userForm.passwordRequired'))
         return
       }
       if (password !== confirmPassword) {
-        setError('Passwords do not match')
+        setError(i18n.t('workspace:modals.userForm.passwordsMismatch'))
         return
       }
       if (requireCurrentPassword && !currentPassword) {
-        setError('Your current password is required to change the password')
+        setError(i18n.t('workspace:modals.userForm.currentPasswordRequired'))
         return
       }
     }
 
     if (isEdit && !usernameChanged && !passwordChanged && !roleChanged) {
-      setError('No changes to save')
+      setError(i18n.t('workspace:modals.userForm.noChanges'))
       return
     }
 
@@ -183,7 +184,7 @@ const RuntimeUserModal = (props: RuntimeUserModalProps) => {
         >
           <div>
             <Label htmlFor='runtime-user-name' className='mb-2 block text-sm'>
-              Username
+              {i18n.t('workspace:modals.userForm.username')}
             </Label>
             <input
               id='runtime-user-name'
@@ -194,7 +195,7 @@ const RuntimeUserModal = (props: RuntimeUserModalProps) => {
               spellCheck={false}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder='Enter username'
+              placeholder={i18n.t('workspace:modals.userForm.usernamePlaceholder')}
               className={inputClass}
               disabled={isLoading}
             />
@@ -202,7 +203,9 @@ const RuntimeUserModal = (props: RuntimeUserModalProps) => {
 
           {showRole && (
             <fieldset>
-              <legend className='mb-2 block text-sm font-medium text-neutral-850 dark:text-neutral-300'>Role</legend>
+              <legend className='mb-2 block text-sm font-medium text-neutral-850 dark:text-neutral-300'>
+                {i18n.t('workspace:modals.userForm.role')}
+              </legend>
               <div className='flex flex-col gap-1'>
                 {roleOptions.map((option) => (
                   <label
@@ -235,7 +238,7 @@ const RuntimeUserModal = (props: RuntimeUserModalProps) => {
 
           <div>
             <Label htmlFor='runtime-user-pass' className='mb-2 block text-sm'>
-              {isEdit ? 'New password' : 'Password'}
+              {isEdit ? i18n.t('workspace:modals.userForm.newPassword') : i18n.t('workspace:modals.userForm.password')}
             </Label>
             <input
               id='runtime-user-pass'
@@ -245,7 +248,7 @@ const RuntimeUserModal = (props: RuntimeUserModalProps) => {
               value={password}
               onFocus={beginPasswordEdit}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder='Enter password'
+              placeholder={i18n.t('workspace:modals.userForm.passwordPlaceholder')}
               className={inputClass}
               disabled={isLoading}
             />
@@ -253,7 +256,7 @@ const RuntimeUserModal = (props: RuntimeUserModalProps) => {
 
           <div>
             <Label htmlFor='runtime-user-pass-confirm' className='mb-2 block text-sm'>
-              Confirm password
+              {i18n.t('workspace:modals.userForm.confirmPassword')}
             </Label>
             <input
               id='runtime-user-pass-confirm'
@@ -263,7 +266,7 @@ const RuntimeUserModal = (props: RuntimeUserModalProps) => {
               value={confirmPassword}
               onFocus={beginPasswordEdit}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder='Confirm password'
+              placeholder={i18n.t('workspace:modals.userForm.confirmPlaceholder')}
               className={inputClass}
               disabled={isLoading}
             />
@@ -275,7 +278,7 @@ const RuntimeUserModal = (props: RuntimeUserModalProps) => {
           {isEdit && requireCurrentPassword && passwordTouched && (
             <div>
               <Label htmlFor='runtime-user-current-pass' className='mb-2 block text-sm'>
-                Current password
+                {i18n.t('workspace:modals.userForm.currentPassword')}
               </Label>
               <input
                 id='runtime-user-current-pass'
@@ -284,7 +287,7 @@ const RuntimeUserModal = (props: RuntimeUserModalProps) => {
                 autoComplete='off'
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder='Enter your current password'
+                placeholder={i18n.t('workspace:modals.userForm.currentPlaceholder')}
                 className={inputClass}
                 disabled={isLoading}
               />
@@ -299,7 +302,7 @@ const RuntimeUserModal = (props: RuntimeUserModalProps) => {
               disabled={isLoading}
               className='flex-1 rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-medium-dark disabled:opacity-50'
             >
-              {isLoading ? 'Saving...' : submitLabel}
+              {isLoading ? i18n.t('workspace:modals.userForm.saving') : submitLabel}
             </button>
             <button
               type='button'
@@ -307,7 +310,7 @@ const RuntimeUserModal = (props: RuntimeUserModalProps) => {
               disabled={isLoading}
               className='flex-1 rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-1000 hover:bg-neutral-200 dark:bg-neutral-850 dark:text-neutral-100'
             >
-              Cancel
+              {i18n.t('workspace:modals.userForm.cancel')}
             </button>
           </div>
         </form>

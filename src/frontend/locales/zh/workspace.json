@@ -58,10 +58,10 @@
     "ticks": "周期数",
     "stale": "（已停滞）",
     "staleTitle": "超过 2 秒未收到数据",
-    "second": "{{count}} 秒",
-    "seconds": "{{count}} 秒",
-    "minute": "{{count}} 分钟",
-    "minutes": "{{count}} 分钟"
+    "second": "{{n}} 秒",
+    "seconds": "{{n}} 秒",
+    "minute": "{{n}} 分钟",
+    "minutes": "{{n}} 分钟"
   },
   "tree": {
     "branch": {
@@ -160,8 +160,8 @@
       "title": "从 PLC 取回项目",
       "intro": "选择一个设备以取回其存储的项目。取回操作需要该设备上的管理员账号。",
       "searching": "正在搜索设备...",
-      "deviceCountOne": "{{count}} 台设备",
-      "deviceCountMany": "{{count}} 台设备",
+      "deviceCountOne": "{{n}} 台设备",
+      "deviceCountMany": "{{n}} 台设备",
       "refresh": "刷新",
       "looking": "正在查找...",
       "noDevices": "未找到设备。请检查网络后重试刷新。",
@@ -169,8 +169,8 @@
       "projectUnknown": "项目未知",
       "notAvailable": "此平台不支持取回项目。",
       "couldNotSearch": "无法搜索设备。",
-      "installedOne": "已安装 {{count}} 个库",
-      "installedMany": "已安装 {{count}} 个库",
+      "installedOne": "已安装 {{n}} 个库",
+      "installedMany": "已安装 {{n}} 个库",
       "someLibrariesFailed": "部分库无法安装",
       "notInstalledHere": "此处未安装：{{names}}。",
       "differingLibraries": "已安装但与构建该项目时使用的版本不同：{{names}}。不更新它们直接构建会产生不同的程序。",
@@ -224,6 +224,123 @@
       "exporting": "正在导出…",
       "back": "返回",
       "export": "导出"
+    },
+    "installLibraries": {
+      "title": "安装库",
+      "introOne": "将下载并安装以下库：",
+      "introMany": "将下载并安装 {{n}} 个库：",
+      "authorBy": "作者：{{author}}",
+      "cancel": "取消",
+      "confirm": "确认安装",
+      "installingOne": "正在安装 {{n}} 个库...",
+      "installingMany": "正在安装 {{n}} 个库...",
+      "failed": "安装失败",
+      "close": "关闭",
+      "retry": "重试",
+      "complete": "安装完成",
+      "finishedWithErrors": "安装完成，但有错误",
+      "succeeded": "成功 {{n}} 个",
+      "failedCount": "，失败 {{n}} 个",
+      "installed": "已安装",
+      "failedStatus": "失败",
+      "done": "完成"
+    },
+    "missingLibraries": {
+      "title": "缺少库",
+      "bodyOne": "此项目启用了 1 个未在本机安装的库。项目可以加载，但编译会失败，直到该库可用。",
+      "bodyMany": "此项目启用了 {{n}} 个未在本机安装的库。项目可以加载，但编译会失败，直到这些库可用。",
+      "openManager": "打开库管理器",
+      "searchInternet": "搜索互联网…",
+      "comingSoon": "即将推出——在线库搜索尚不可用。",
+      "dismiss": "关闭"
+    },
+    "serverIpMismatch": {
+      "title": "服务器 IP 地址不匹配",
+      "description": "以下服务器配置的 IP 地址在目标设备上不存在：",
+      "availableIps": "设备上可用的接口：",
+      "switchAll": "切换到所有接口 (0.0.0.0)",
+      "continueAnyway": "仍然继续",
+      "cancelCompilation": "取消编译"
+    },
+    "connectionLost": {
+      "title": "运行时连接已断开",
+      "heading": "与运行时的连接已断开",
+      "bodyPrefix": "与 ",
+      "bodySuffix": " 的连接在多次尝试失败后已断开。请检查运行时是否正在运行且可访问。",
+      "ok": "确定",
+      "unknown": "未知设备"
+    },
+    "quitApp": {
+      "question": "确定要退出应用程序吗？",
+      "yes": "是",
+      "no": "否"
+    },
+    "deviceSwitch": {
+      "line1": "切换设备将断开与运行时的连接。",
+      "line2": "是否继续？",
+      "switchDevice": "切换设备",
+      "cancel": "取消"
+    },
+    "plcopenImport": {
+      "title": "导入 PLCopen XML？",
+      "description": "导入 PLCopen XML 文件将覆盖当前打开的全部项目，此操作无法撤销。",
+      "importButton": "导入 PLCopen XML",
+      "cancel": "取消"
+    },
+    "createUser": {
+      "passwordRequired": "密码为必填项",
+      "failedCreate": "创建用户失败：{{error}}",
+      "unknownError": "未知错误",
+      "createdLoginFailed": "用户已创建但登录失败：{{error}}",
+      "errorPrefix": "错误：{{error}}",
+      "title": "创建首个用户",
+      "description": "此 OpenPLC Runtime 尚未注册任何用户。请创建首个用户账号。",
+      "submit": "创建用户"
+    },
+    "catalog": {
+      "title": "浏览公共库",
+      "intro": "发现并安装社区发布的 OpenPLC 库。",
+      "searchPlaceholder": "按名称、作者或描述搜索...",
+      "sortPopular": "排序：热度",
+      "sortName": "排序：名称",
+      "loading": "正在加载公共库目录...",
+      "couldNotLoad": "无法加载目录。",
+      "retry": "重试",
+      "emptyAll": "尚未发布任何库。",
+      "emptySearch": "没有符合搜索条件的结果。",
+      "noDescription": "暂无描述。",
+      "installed": "已安装",
+      "authorBy": "作者：{{author}}",
+      "downloads": "{{n}} 次下载",
+      "stars": "{{n}} 星标",
+      "selectPrompt": "选择一个或多个要安装的库。",
+      "selected": "已选 {{n}} 个。",
+      "cancel": "取消",
+      "install": "安装",
+      "notAvailable": "此平台构建不支持公共库目录。"
+    },
+    "userForm": {
+      "username": "用户名",
+      "usernamePlaceholder": "输入用户名",
+      "role": "角色",
+      "newPassword": "新密码",
+      "password": "密码",
+      "passwordPlaceholder": "输入密码",
+      "confirmPassword": "确认密码",
+      "confirmPlaceholder": "确认密码",
+      "currentPassword": "当前密码",
+      "currentPlaceholder": "输入当前密码",
+      "saving": "保存中...",
+      "cancel": "取消",
+      "usernameRequired": "用户名为必填项",
+      "passwordRequired": "密码为必填项",
+      "passwordsMismatch": "两次输入的密码不一致",
+      "currentPasswordRequired": "修改密码需要输入当前密码",
+      "noChanges": "没有需要保存的更改"
+    },
+    "pageSetup": {
+      "title": "页面设置",
+      "done": "完成"
     }
   },
   "variablesTable": {

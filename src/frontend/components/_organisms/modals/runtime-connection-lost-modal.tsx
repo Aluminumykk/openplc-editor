@@ -1,4 +1,5 @@
 import { WarningIcon } from '../../../assets/icons/interface/Warning'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import { Modal, ModalContent, ModalTitle } from '../../_molecules/modal'
 
@@ -11,7 +12,7 @@ const RuntimeConnectionLostModal = () => {
   // (baremetal Connect) reuses the same dialog rather than cloning it — the shape
   // of the news is identical: a held connection is gone after retries failed.
   const modalData = modals['runtime-connection-lost']?.data as { label?: string; body?: string } | undefined
-  const label = modalData?.label ?? 'Unknown'
+  const label = modalData?.label ?? i18n.t('workspace:modals.connectionLost.unknown')
 
   const handleClose = () => {
     modalActions.closeModal()
@@ -28,18 +29,19 @@ const RuntimeConnectionLostModal = () => {
       }}
     >
       <ModalContent className='flex w-[400px] select-none flex-col items-center justify-evenly rounded-lg'>
-        <ModalTitle className='hidden'>Runtime Connection Lost</ModalTitle>
+        <ModalTitle className='hidden'>{i18n.t('workspace:modals.connectionLost.title')}</ModalTitle>
         <div className='flex select-none flex-col items-center gap-6'>
           <WarningIcon className='mr-2 mt-2 h-[73px] w-[73px] stroke-amber-500' />
           <div className='px-4'>
             <p className='text-m w-full text-center font-bold text-gray-600 dark:text-neutral-100'>
-              Connection to runtime lost
+              {i18n.t('workspace:modals.connectionLost.heading')}
             </p>
             <p className='mt-2 w-full text-center text-sm text-gray-500 dark:text-neutral-300'>
               {modalData?.body ?? (
                 <>
-                  The connection to <strong>{label}</strong> has been lost after multiple failed attempts. Please check
-                  that the runtime is running and accessible.
+                  {i18n.t('workspace:modals.connectionLost.bodyPrefix')}
+                  <strong>{label}</strong>
+                  {i18n.t('workspace:modals.connectionLost.bodySuffix')}
                 </>
               )}
             </p>
@@ -49,7 +51,7 @@ const RuntimeConnectionLostModal = () => {
               onClick={handleClose}
               className='w-full rounded-lg bg-brand px-4 py-2 text-center font-medium text-white hover:bg-brand-medium-dark'
             >
-              OK
+              {i18n.t('workspace:modals.connectionLost.ok')}
             </button>
           </div>
         </div>

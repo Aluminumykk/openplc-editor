@@ -9,6 +9,7 @@
  * DebuggerMessageModal).  No parallel components.
  */
 
+import { i18n } from '@root/frontend/locales/i18n'
 import { useOpenPLCStore } from '@root/frontend/store'
 import { CreateLibraryManagerEditor } from '@root/frontend/store/slices/tabs/utils'
 
@@ -55,13 +56,13 @@ const MissingLibrariesModal = () => {
       <ModalContent className='flex h-fit max-h-[80vh] w-[480px] select-none flex-col gap-4 overflow-y-auto p-6'>
         <div className='flex flex-col items-center gap-3'>
           <WarningIcon size='lg' className='h-12 w-12' />
-          <ModalTitle className='text-xl font-semibold'>Missing libraries</ModalTitle>
+          <ModalTitle className='text-xl font-semibold'>{i18n.t('workspace:modals.missingLibraries.title')}</ModalTitle>
         </div>
 
         <p className='text-center text-sm text-neutral-700 dark:text-neutral-300'>
-          This project enables {missing.length} {missing.length === 1 ? 'library' : 'libraries'} that{' '}
-          {missing.length === 1 ? 'is' : 'are'} not installed on this system. The project will load, but compilation
-          will fail until {missing.length === 1 ? 'it is' : 'they are'} available.
+          {missing.length === 1
+            ? i18n.t('workspace:modals.missingLibraries.bodyOne')
+            : i18n.t('workspace:modals.missingLibraries.bodyMany', { n: missing.length })}
         </p>
 
         <div className='flex max-h-48 flex-col overflow-y-auto rounded-md border border-neutral-200 dark:border-neutral-700'>
@@ -82,23 +83,23 @@ const MissingLibrariesModal = () => {
             onClick={handleOpenManager}
             className='w-full rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-medium-dark'
           >
-            Open Library Manager
+            {i18n.t('workspace:modals.missingLibraries.openManager')}
           </button>
           <button
             type='button'
             disabled
             onClick={handleSearchInternet}
-            title='Coming soon — online library search is not yet available.'
+            title={i18n.t('workspace:modals.missingLibraries.comingSoon')}
             className='w-full cursor-not-allowed rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-1000 opacity-60 dark:bg-neutral-850 dark:text-neutral-100'
           >
-            Search the internet…
+            {i18n.t('workspace:modals.missingLibraries.searchInternet')}
           </button>
           <button
             type='button'
             onClick={() => closeModal()}
             className='w-full rounded-md px-4 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-50 dark:text-neutral-400 dark:hover:bg-neutral-900'
           >
-            Dismiss
+            {i18n.t('workspace:modals.missingLibraries.dismiss')}
           </button>
         </div>
       </ModalContent>

@@ -52,9 +52,9 @@ const Debugger = ({ graphList }: DebuggerData) => {
   const formatRangeLabel = useCallback((value: number) => {
     if (value >= 60) {
       const minutes = Math.floor(value / 60)
-      return i18n.t(minutes > 1 ? 'workspace:debugger.minutes' : 'workspace:debugger.minute', { count: minutes })
+      return i18n.t(minutes > 1 ? 'workspace:debugger.minutes' : 'workspace:debugger.minute', { n: minutes })
     }
-    return i18n.t(value > 1 ? 'workspace:debugger.seconds' : 'workspace:debugger.second', { count: value })
+    return i18n.t(value > 1 ? 'workspace:debugger.seconds' : 'workspace:debugger.second', { n: value })
   }, [])
 
   const formatElapsed = useCallback((ms: number) => {

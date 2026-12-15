@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { PublicLibrary } from '../../../../middleware/shared/ports/public-catalog-types'
 import { useLibrary } from '../../../../middleware/shared/providers/platform-context'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import { cn } from '../../../utils/cn'
 import { Modal, ModalContent, ModalTitle } from '../../_molecules/modal'
@@ -56,7 +57,7 @@ const PublicCatalogBrowserModal = () => {
   const runFetch = async () => {
     if (!library?.queryPublicCatalog) {
       setPhase('error')
-      setError('Public catalog is not available on this platform build.')
+      setError(i18n.t('workspace:modals.catalog.notAvailable'))
       return
     }
     const myId = ++requestIdRef.current
@@ -150,15 +151,15 @@ const PublicCatalogBrowserModal = () => {
       }}
     >
       <ModalContent className='flex h-[600px] w-[680px] select-none flex-col rounded-lg p-6'>
-        <ModalTitle className='mb-1 text-xl font-semibold'>Browse Public Libraries</ModalTitle>
+        <ModalTitle className='mb-1 text-xl font-semibold'>{i18n.t('workspace:modals.catalog.title')}</ModalTitle>
         <p className='mb-4 text-sm text-neutral-600 dark:text-neutral-400'>
-          Discover and install community-published OpenPLC libraries.
+          {i18n.t('workspace:modals.catalog.intro')}
         </p>
 
         <div className='mb-3 flex items-center gap-2'>
           <input
             type='text'
-            placeholder='Search by name, author, or description...'
+            placeholder={i18n.t('workspace:modals.catalog.searchPlaceholder')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             disabled={phase !== 'ready'}
@@ -170,8 +171,8 @@ const PublicCatalogBrowserModal = () => {
             disabled={phase !== 'ready'}
             className='rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-1000 focus:border-brand focus:outline-none disabled:opacity-50 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-100'
           >
-            <option value='popular'>Sort: Popularity</option>
-            <option value='name'>Sort: Name</option>
+            <option value='popular'>{i18n.t('workspace:modals.catalog.sortPopular')}</option>
+            <option value='name'>{i18n.t('workspace:modals.catalog.sortName')}</option>
           </select>
         </div>
 
@@ -179,26 +180,28 @@ const PublicCatalogBrowserModal = () => {
           {phase === 'loading' && (
             <div className='flex h-full items-center justify-center text-sm text-neutral-500 dark:text-neutral-400'>
               <span className='mr-2 inline-block h-3 w-3 animate-pulse rounded-full bg-brand' />
-              Loading public catalog...
+              {i18n.t('workspace:modals.catalog.loading')}
             </div>
           )}
 
           {phase === 'error' && (
             <div className='flex h-full flex-col items-center justify-center gap-3 px-6 text-center'>
-              <span className='text-sm text-red-600 dark:text-red-400'>{error ?? 'Could not load catalog.'}</span>
+              <span className='text-sm text-red-600 dark:text-red-400'>{error ?? i18n.t('workspace:modals.catalog.couldNotLoad')}</span>
               <button
                 type='button'
                 onClick={() => void runFetch()}
                 className='cursor-pointer rounded-md bg-brand px-3 py-1 text-xs font-medium text-white hover:bg-brand-medium-dark'
               >
-                Retry
+                {i18n.t('workspace:modals.catalog.retry')}
               </button>
             </div>
           )}
 
           {phase === 'ready' && visibleLibraries.length === 0 && (
             <div className='flex h-full items-center justify-center text-sm text-neutral-500 dark:text-neutral-400'>
-              {libraries.length === 0 ? 'No libraries have been published yet.' : 'No results for your search.'}
+              {libraries.length === 0
+                ? i18n.t('workspace:modals.catalog.emptyAll')
+                : i18n.t('workspace:modals.catalog.emptySearch')}
             </div>
           )}
 
@@ -244,19 +247,25 @@ const PublicCatalogBrowserModal = () => {
                             v{lib.version}
                             {isInstalled && (
                               <span className='rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300'>
-                                installed
+                                {i18n.t('workspace:modals.catalog.installed')}
                               </span>
                             )}
                           </span>
                         </span>
                         <span className='truncate text-xs text-neutral-600 dark:text-neutral-400'>
-                          {lib.description ?? 'No description.'}
+                          {lib.description ?? i18n.t('workspace:modals.catalog.noDescription')}
                         </span>
                         <span className='flex items-center gap-3 text-[11px] text-neutral-500 dark:text-neutral-500'>
-                          <span>by {lib.authorHandle}</span>
-                          <span>· {lib.downloadsCount.toLocaleString()} downloads</span>
+                          <span>
+                            {i18n.t('workspace:modals.catalog.authorBy', { author: lib.authorHandle })}
+                          </span>
+                          <span>
+                            · {i18n.t('workspace:modals.catalog.downloads', { n: lib.downloadsCount.toLocaleString() })}
+                          </span>
                           {typeof lib.projectStarsCount === 'number' && (
-                            <span>· {lib.projectStarsCount.toLocaleString()} stars</span>
+                            <span>
+                              · {i18n.t('workspace:modals.catalog.stars', { n: lib.projectStarsCount.toLocaleString() })}
+                            </span>
                           )}
                         </span>
                       </span>
@@ -270,7 +279,9 @@ const PublicCatalogBrowserModal = () => {
 
         <div className='mt-4 flex items-center justify-between gap-3'>
           <span className='text-xs text-neutral-500 dark:text-neutral-400'>
-            {selectionCount === 0 ? 'Select one or more libraries to install.' : `${selectionCount} selected.`}
+            {selectionCount === 0
+              ? i18n.t('workspace:modals.catalog.selectPrompt')
+              : i18n.t('workspace:modals.catalog.selected', { n: selectionCount })}
           </span>
           <div className='flex gap-3'>
             <button
@@ -278,7 +289,7 @@ const PublicCatalogBrowserModal = () => {
               onClick={handleClose}
               className='cursor-pointer rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-1000 hover:bg-neutral-200 dark:bg-neutral-850 dark:text-neutral-100 dark:hover:bg-neutral-800'
             >
-              Cancel
+              {i18n.t('workspace:modals.catalog.cancel')}
             </button>
             <button
               type='button'
@@ -286,7 +297,7 @@ const PublicCatalogBrowserModal = () => {
               disabled={selectionCount === 0}
               className='cursor-pointer rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-medium-dark disabled:cursor-not-allowed disabled:opacity-50'
             >
-              Install
+              {i18n.t('workspace:modals.catalog.install')}
               {selectionCount > 0 ? ` (${selectionCount})` : ''}
             </button>
           </div>

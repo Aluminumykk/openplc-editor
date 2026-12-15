@@ -16,6 +16,7 @@ import { useState } from 'react'
 import type { CatalogInstallItem } from '../../../../middleware/shared/ports/library-port'
 import type { PublicLibrary } from '../../../../middleware/shared/ports/public-catalog-types'
 import { useLibrary } from '../../../../middleware/shared/providers/platform-context'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import { Modal, ModalContent, ModalTitle } from '../../_molecules/modal'
 
@@ -81,11 +82,11 @@ const ConfirmInstallLibrariesModal = () => {
       <ModalContent className='flex max-h-[min(600px,92vh)] w-[520px] select-none flex-col rounded-lg p-6'>
         {phase === 'ready' && (
           <>
-            <ModalTitle className='mb-2 text-xl font-semibold'>Install libraries</ModalTitle>
+            <ModalTitle className='mb-2 text-xl font-semibold'>{i18n.t('workspace:modals.installLibraries.title')}</ModalTitle>
             <p className='mb-4 text-sm text-neutral-600 dark:text-neutral-400'>
               {selection.length === 1
-                ? 'The following library will be downloaded and installed:'
-                : `${selection.length} libraries will be downloaded and installed:`}
+                ? i18n.t('workspace:modals.installLibraries.introOne')
+                : i18n.t('workspace:modals.installLibraries.introMany', { n: selection.length })}
             </p>
             <ul className='mb-4 flex-1 overflow-auto rounded-md border border-neutral-200 dark:border-neutral-800'>
               {selection.map((lib) => (
@@ -97,7 +98,9 @@ const ConfirmInstallLibrariesModal = () => {
                     <span className='font-caption text-sm font-medium text-neutral-950 dark:text-white'>
                       {lib.displayName}
                     </span>
-                    <span className='text-[11px] text-neutral-500 dark:text-neutral-400'>by {lib.authorHandle}</span>
+                    <span className='text-[11px] text-neutral-500 dark:text-neutral-400'>
+                      {i18n.t('workspace:modals.installLibraries.authorBy', { author: lib.authorHandle })}
+                    </span>
                   </span>
                   <span className='text-xs text-neutral-500 dark:text-neutral-400'>v{lib.version}</span>
                 </li>
@@ -109,14 +112,14 @@ const ConfirmInstallLibrariesModal = () => {
                 onClick={handleCancel}
                 className='cursor-pointer rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-1000 hover:bg-neutral-200 dark:bg-neutral-850 dark:text-neutral-100 dark:hover:bg-neutral-800'
               >
-                Cancel
+                {i18n.t('workspace:modals.installLibraries.cancel')}
               </button>
               <button
                 type='button'
                 onClick={() => void handleConfirm()}
                 className='cursor-pointer rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-medium-dark'
               >
-                Confirm install
+                {i18n.t('workspace:modals.installLibraries.confirm')}
               </button>
             </div>
           </>
@@ -126,14 +129,21 @@ const ConfirmInstallLibrariesModal = () => {
           <div className='flex flex-1 flex-col items-center justify-center gap-3 py-6'>
             <span className='inline-block h-3 w-3 animate-pulse rounded-full bg-brand' />
             <span className='text-sm text-neutral-700 dark:text-neutral-300'>
-              Installing {selection.length} {selection.length === 1 ? 'library' : 'libraries'}...
+              {i18n.t(
+                selection.length === 1
+                  ? 'workspace:modals.installLibraries.installingOne'
+                  : 'workspace:modals.installLibraries.installingMany',
+                { n: selection.length },
+              )}
             </span>
           </div>
         )}
 
         {phase === 'error' && (
           <>
-            <ModalTitle className='mb-2 text-xl font-semibold'>Install failed</ModalTitle>
+            <ModalTitle className='mb-2 text-xl font-semibold'>
+              {i18n.t('workspace:modals.installLibraries.failed')}
+            </ModalTitle>
             <p className='mb-4 text-sm text-red-600 dark:text-red-400'>{error}</p>
             <div className='flex justify-end gap-3'>
               <button
@@ -141,14 +151,14 @@ const ConfirmInstallLibrariesModal = () => {
                 onClick={handleCancel}
                 className='cursor-pointer rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-1000 hover:bg-neutral-200 dark:bg-neutral-850 dark:text-neutral-100 dark:hover:bg-neutral-800'
               >
-                Close
+                {i18n.t('workspace:modals.installLibraries.close')}
               </button>
               <button
                 type='button'
                 onClick={() => void handleConfirm()}
                 className='cursor-pointer rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-medium-dark'
               >
-                Retry
+                {i18n.t('workspace:modals.installLibraries.retry')}
               </button>
             </div>
           </>
@@ -157,11 +167,13 @@ const ConfirmInstallLibrariesModal = () => {
         {phase === 'done' && (
           <>
             <ModalTitle className='mb-2 text-xl font-semibold'>
-              {failureCount === 0 ? 'Install complete' : 'Install finished with errors'}
+              {failureCount === 0
+                ? i18n.t('workspace:modals.installLibraries.complete')
+                : i18n.t('workspace:modals.installLibraries.finishedWithErrors')}
             </ModalTitle>
             <p className='mb-4 text-sm text-neutral-600 dark:text-neutral-400'>
-              {successCount} succeeded
-              {failureCount > 0 ? `, ${failureCount} failed` : ''}.
+              {i18n.t('workspace:modals.installLibraries.succeeded', { n: successCount })}
+              {failureCount > 0 ? i18n.t('workspace:modals.installLibraries.failedCount', { n: failureCount }) : ''}.
             </p>
             <ul className='mb-4 flex-1 overflow-auto rounded-md border border-neutral-200 dark:border-neutral-800'>
               {results.map((r) => {
@@ -183,7 +195,9 @@ const ConfirmInstallLibrariesModal = () => {
                             : 'text-xs font-medium text-red-600 dark:text-red-400'
                         }
                       >
-                        {r.success ? 'installed' : 'failed'}
+                        {r.success
+                          ? i18n.t('workspace:modals.installLibraries.installed')
+                          : i18n.t('workspace:modals.installLibraries.failedStatus')}
                       </span>
                     </span>
                     {!r.success && r.error && (
@@ -199,7 +213,7 @@ const ConfirmInstallLibrariesModal = () => {
                 onClick={handleClose}
                 className='cursor-pointer rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-medium-dark'
               >
-                Done
+                {i18n.t('workspace:modals.installLibraries.done')}
               </button>
             </div>
           </>

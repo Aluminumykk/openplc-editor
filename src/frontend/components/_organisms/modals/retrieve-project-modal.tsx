@@ -189,7 +189,7 @@ const RetrieveProjectModal = () => {
               result.installed.length === 1
                 ? 'workspace:modals.retrieve.installedOne'
                 : 'workspace:modals.retrieve.installedMany',
-              { count: result.installed.length },
+              { n: result.installed.length },
             )
           : i18n.t('workspace:modals.retrieve.someLibrariesFailed'),
         description: result.success
@@ -419,7 +419,7 @@ const RetrieveProjectModal = () => {
                       devices.length === 1
                         ? 'workspace:modals.retrieve.deviceCountOne'
                         : 'workspace:modals.retrieve.deviceCountMany',
-                      { count: devices.length },
+                      { n: devices.length },
                     )}
               </span>
               <button
