@@ -1,12 +1,24 @@
 /**
  * Web 侧语句级调试会话后端（工位 W1）。
  *
- * 把 rbcpp WASM 会话的语句级调试（debugBegin / Step / StepOver / StepOut /
- * Continue / 断点 / 求值）接到 web 编辑器的调试 UI（W2 装饰、W3 工具栏）：
+ * 架构（用户反馈重构）：语句调试与仿真运行共用同一个 wasm 会话——会话唯一
+ * 且归仿真器所有（simulator-adapter 的扫描循环驱动它），不再有独立调试会话；
+ * 会话销毁唯一入口 = 仿真停止。调试 = 暂停扫描循环后在同一会话上做语句级
+ * 操作（debugBegin / Step / StepOver / StepOut / Continue / 断点 / 求值）。
  *
- * - 源码/入口/扫描周期与编译、仿真同源：`resolveProjectContext`
- *   （plc-project-context.ts）——喂给会话的全量 ST 文本就是试编译与仿真器
- *   跑的同一份，行号天然同源。
+ * 状态机：
+ * - ▶ start()：需仿真在跑（isSimScanRunning，否则 state.error='仿真未运行'
+ *   并 reject）→ 暂停扫描循环 → 同一会话 debugBegin()（停在扫描入口）。
+ * - 单步族 / ⏩：debugStep / debugStepOver / debugStepOut / debugContinue；
+ *   completed=true（本周期语句跑完）→ 自动恢复扫描循环并退出调试态（回到
+ *   连续运行）。
+ * - ⏹ stop()（语义=暂停，方法名保留少改工具栏）：只暂停扫描循环，会话保留，
+ *   退出调试态；非调试态下暂停后可再 ▶（重新 debugBegin）或 ⏩（恢复扫描）。
+ * - 会话死（仿真被停 / 超时）：调试态自动清（active=false + error）。
+ *
+ * 其余接线：
+ * - 行映射源码与编译同源：`resolveProjectContext`（plc-project-context.ts）
+ *   ——拼接源就是试编译/仿真喂的同一份文本，行号天然同源。
  * - 行到文件映射：拼接源按序由若干「节」组成（TYPE 块 / 各 POU 节 /
  *   CONFIGURATION 块，节间以空行分隔）。`buildSourceMap` 扫描列 0 的节起始
  *   关键字（转译器保证正文缩进 ≥2 空格，列 0 关键字只可能是节边界；
@@ -19,28 +31,31 @@
  *   编辑器行号 ↔ 节行号 ↔ 拼接源行号（rbcpp 坐标）经 bodyOffset 在边界
  *   互换；后两个坐标空间不对外暴露。
  * - 断点（v1）：清单记录 {file, 编辑器行号}；每次 toggle 后全清重加（wasm
- *   会话只有全清/单加接口），下发时换算成拼接源行号。仅当前调试文件
- *   （state.file）的断点真正下发；
- *   跨文件断点只记录（getBreakpoints 可见），会话停到该文件时随重同步
- *   自动生效——全文件断点同时生效留待 v2。
- * - 前置独占：start 前仿真在跑先停、调试端口已连先断（默认实现取
- *   composition-root.web 的 editorPorts）。
+ *   会话只有全清/单加接口），下发时换算成拼接源行号。无会话时只记录，
+ *   会话建立（start）后补同步。仅当前调试文件（state.file）的断点真正
+ *   下发；跨文件断点只记录（getBreakpoints 可见），会话停到该文件时随
+ *   重同步自动生效——全文件断点同时生效留待 v2。
  */
 
 import type { ProjectSessionContext } from './plc-project-context'
 import { resolveProjectContext } from './plc-project-context'
-import type { CreateWasmSessionOptions, DebugStepResult, WasmSession } from './wasm'
-import { createWasmSession } from './wasm'
+import {
+  getActiveSimSession,
+  isSimScanRunning,
+  pauseSimScan,
+  resumeSimScan,
+} from './simulator-adapter'
+import type { DebugStepResult, WasmSession } from './wasm'
 
 // ---------------------------------------------------------------------------
 // 冻结契约（W2/W3 依赖以下导出，签名勿改）
 // ---------------------------------------------------------------------------
 
-/** 调试会话状态快照。line/file 为节内坐标（见文件头「坐标系约定」）。 */
+/** 调试会话状态快照。line/file 为编辑器坐标（见文件头「坐标系约定」）。 */
 export interface StatementDebugState {
-  /** 会话存活（start 成功后 true；stop / 会话死后 false）。 */
+  /** 调试态生效（start 成功后 true；stop / completed 自动退出 / 会话死后 false）。 */
   active: boolean
-  /** 停在语句边界等待指令（周期跑完 completed 后 false）。 */
+  /** 停在语句边界等待指令（completed 自动退出后 false）。 */
   stopped: boolean
   /** 当前停点：编辑器行号（state.file 的 POU 模型内行号，body 首行 = 1）；未停点或定位不到为 null。 */
   line: number | null
@@ -52,14 +67,17 @@ export interface StatementDebugState {
   error?: string
 }
 
-/** 语句级调试会话。 */
+/** 语句级调试会话（骑在仿真会话上，见文件头状态机）。 */
 export interface WebDebugSession {
   getState(): StatementDebugState
+  /** 进入调试态：需仿真在跑；暂停扫描循环 + 同一会话 debugBegin。 */
   start(): Promise<void>
+  /** 暂停：只停扫描循环，会话保留（销毁唯一入口 = 仿真停止），退出调试态。 */
   stop(): Promise<void>
   step(): Promise<StatementDebugState>
   stepOver(): Promise<StatementDebugState>
   stepOut(): Promise<StatementDebugState>
+  /** 调试态 = debugContinue；非调试态 = 恢复扫描循环。completed 时自动恢复连续运行。 */
   resume(): Promise<StatementDebugState>
   /** 增/删断点（同 file+line 再 toggle 即删）；line 为编辑器行号；返回增删后的「已设置」状态。 */
   toggleBreakpoint(line: number, file: string): boolean
@@ -201,14 +219,6 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-async function destroyQuietly(target: WasmSession): Promise<void> {
-  try {
-    await target.destroy()
-  } catch {
-    // 已死无所谓。
-  }
-}
-
 // ---------------------------------------------------------------------------
 // 缺省依赖接线（composition-root.web 惰性加载）
 // ---------------------------------------------------------------------------
@@ -228,37 +238,42 @@ function defaultResolveContext(): ProjectSessionContext | null {
   return data === null ? null : resolveProjectContext(data)
 }
 
-async function defaultReleaseExclusive(): Promise<void> {
-  const { simulator, debugger: debuggerPort } = compositionRoot().editorPorts
-  if (simulator.isRunning()) {
-    await simulator.stop()
-  }
-  if (debuggerPort.isConnected()) {
-    await debuggerPort.disconnect()
-  }
-}
-
 // ---------------------------------------------------------------------------
 // 会话工厂
 // ---------------------------------------------------------------------------
 
+/** 仿真侧句柄（会话 + 扫描循环）——调试与仿真共用同一会话。 */
+export interface SimSessionAccess {
+  /** 仿真在跑（会话存活；扫描循环可能被调试/暂停停着——那不算没在跑）。 */
+  isScanRunning(): boolean
+  /** 暂停扫描循环（幂等）；false = 无仿真会话。 */
+  pauseScan(): Promise<boolean>
+  /** 恢复扫描循环（幂等）；false = 无仿真会话。 */
+  resumeScan(): Promise<boolean>
+  /** 当前仿真会话（调试的操作对象）；null = 无仿真。 */
+  getActiveSession(): WasmSession | null
+}
+
+const defaultSimAccess: SimSessionAccess = {
+  isScanRunning: isSimScanRunning,
+  pauseScan: pauseSimScan,
+  resumeScan: resumeSimScan,
+  getActiveSession: getActiveSimSession,
+}
+
 /** 测试注入口（与 compiler-adapter / debugger-adapter 的 deps 风格一致）。 */
 export interface WebDebugSessionDeps {
-  /** 会话工厂；缺省 createWasmSession。 */
-  createSession?: (options: CreateWasmSessionOptions) => Promise<WasmSession>
-  /** 当前工程 → 会话上下文；null = 无打开工程。缺省取 composition-root 的 store。 */
+  /** 当前工程 → 会话上下文（行映射的源码来源）；null = 无打开工程。缺省取 composition-root 的 store。 */
   resolveContext?: () => ProjectSessionContext | null
-  /** 前置独占：停仿真 / 断调试端口。缺省操作 composition-root 的 editorPorts。 */
-  releaseExclusive?: () => Promise<void>
+  /** 仿真侧句柄；缺省接 simulator-adapter 的模块级导出。单测注入假件。 */
+  sim?: SimSessionAccess
 }
 
 export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugSession {
-  const createSession = deps.createSession ?? createWasmSession
   const resolveContext = deps.resolveContext ?? defaultResolveContext
-  const releaseExclusive = deps.releaseExclusive ?? defaultReleaseExclusive
+  const sim = deps.sim ?? defaultSimAccess
 
   let state: StatementDebugState = { active: false, stopped: false, line: null, file: null, cycle: 0 }
-  let session: WasmSession | null = null
   let sections: SourceSection[] = []
   let totalLines = 0
   let starting = false
@@ -313,12 +328,13 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
 
   /**
    * 断点全量同步：先清后逐个加（wasm 会话只有全清/单加接口）。
+   * 目标 = 当前仿真会话；无会话（或不在调试态）时只记录，start 后补同步。
    * v1：仅当前调试文件（state.file）的断点真正下发；跨文件断点只记录在
    * 清单里（getBreakpoints 可见），会话停到该文件时随重同步生效。
    * 下发失败（会话死等）静默：清单仍是事实源，下次 toggle/start 重同步。
    */
   async function syncBreakpoints(): Promise<void> {
-    const current = session
+    const current = sim.getActiveSession()
     if (current === null || !state.active) {
       return
     }
@@ -349,42 +365,32 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
     starting = true
     try {
       setState(idleState())
-      try {
-        await releaseExclusive()
-      } catch (error) {
-        throw failAndReject(errorMessage(error))
+      if (!sim.isScanRunning()) {
+        throw failAndReject('仿真未运行')
+      }
+      if (!(await sim.pauseScan())) {
+        throw failAndReject('仿真未运行')
+      }
+      const session = sim.getActiveSession()
+      if (session === null) {
+        throw failAndReject('仿真未运行')
       }
       const context = resolveContext()
-      if (context === null) {
-        throw failAndReject('无打开的工程，无法开始调试')
-      }
-      if (context.source === null) {
-        throw failAndReject(context.errors.join('; ') || '工程转译失败')
-      }
-      let created: WasmSession
+      const source = context?.source ?? null
+      sections = source === null ? [] : buildSourceMap(source)
+      totalLines = source === null ? 0 : source.split('\n').length
       try {
-        created = await createSession({
-          source: context.source,
-          entry: context.entry,
-          cycleTimeMs: context.cycleTimeMs,
-        })
+        await session.debugBegin()
       } catch (error) {
+        // 会话归仿真器所有：失败只报错，不动会话（仿真继续跑）。
         throw failAndReject(errorMessage(error))
       }
-      try {
-        await created.debugBegin()
-      } catch (error) {
-        await destroyQuietly(created)
-        throw failAndReject(errorMessage(error))
-      }
-      session = created
-      sections = buildSourceMap(context.source)
-      totalLines = context.source.split('\n').length
+      const entry = context?.entry ?? null
       setState({
         active: true,
         stopped: true,
         line: null,
-        file: context.entry === null ? null : sectionFileOf(context.entry),
+        file: entry === null ? null : sectionFileOf(entry),
         cycle: 0,
       })
       await syncBreakpoints()
@@ -397,25 +403,25 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
     sections.some((section) => section.file === name) ? name : null
 
   async function stop(): Promise<void> {
-    const current = session
-    session = null
-    if (current !== null) {
-      try {
-        await current.destroy()
-      } catch {
-        // 销毁失败（会话已死等）不影响状态复位。
-      }
-    }
+    // 语义 = 暂停：只停扫描循环，会话保留（销毁唯一入口 = 仿真停止），退出调试态。
+    await sim.pauseScan()
     setState(idleState())
   }
 
   type StepKind = 'step' | 'stepOver' | 'stepOut' | 'resume'
 
   async function runStep(kind: StepKind): Promise<StatementDebugState> {
-    const current = session
-    if (!state.active || current === null) {
-      // 未启动（或已死）：原样返回当前状态，不视为错误。
+    if (!state.active) {
+      if (kind === 'resume') {
+        // 非调试态 ⏩：恢复扫描循环（⏹ 暂停后回到连续运行）。
+        await sim.resumeScan()
+      }
       return { ...state }
+    }
+    const current = sim.getActiveSession()
+    if (current === null) {
+      // 调试中仿真被停：会话死清理。
+      return setState({ ...idleState(), error: '仿真会话已不存在' })
     }
     let result: DebugStepResult
     try {
@@ -429,9 +435,13 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
               : current.debugContinue()
       result = await pending
     } catch (error) {
-      // 会话死（WasmSessionError 等）：active=false + error，清掉会话引用。
-      session = null
+      // 会话死（WasmSessionError 等）：active=false + error。
       return setState({ ...idleState(), error: errorMessage(error) })
+    }
+    if (result.completed) {
+      // 本周期语句跑完：自动恢复扫描循环并退出调试态（回到连续运行）。
+      await sim.resumeScan()
+      return setState({ active: false, stopped: false, line: null, file: null, cycle: result.cycle })
     }
     const located = locateLine(sections, totalLines, result.line ?? 0)
     const editorLine =
@@ -439,9 +449,7 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
     const previousFile = state.file
     setState({
       active: true,
-      // completed=true：周期跑完（rbcpp 此时 line=null），stopped=false，
-      // 可再 resume 或 stop；下一次步进会自动开始新扫描周期。
-      stopped: !result.completed,
+      stopped: true,
       line: editorLine,
       file: located.file,
       cycle: result.cycle,
@@ -477,8 +485,8 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
 
   async function clearAllBreakpoints(): Promise<void> {
     breakpoints.length = 0
-    const current = session
-    if (current !== null && state.active) {
+    const current = sim.getActiveSession()
+    if (current !== null) {
       try {
         await current.debugClearBreakpoints()
       } catch {
@@ -488,7 +496,7 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
   }
 
   async function evaluate(expr: string): Promise<{ ok: boolean; value?: unknown; error?: string }> {
-    const current = session
+    const current = sim.getActiveSession()
     if (!state.active || current === null) {
       return { ok: false, error: '调试会话未启动' }
     }
@@ -552,8 +560,8 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
 let singleton: WebDebugSession | null = null
 
 /**
- * 全局会话单例。缺省依赖接 composition-root.web：工程上下文取 appStore 当前
- * 打开的工程，前置独占操作 editorPorts 的 simulator / debugger。
+ * 全局会话单例。缺省依赖：行映射源码取 composition-root.web 的 appStore 当前
+ * 工程；会话/扫描循环接 simulator-adapter 的模块级句柄（与仿真共用同一会话）。
  */
 export function getWebDebugSession(): WebDebugSession {
   if (singleton === null) {

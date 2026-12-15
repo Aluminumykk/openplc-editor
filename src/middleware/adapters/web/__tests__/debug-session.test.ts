@@ -1,20 +1,19 @@
 /**
- * debug-session 单测（工位 W1）。
+ * debug-session 单测（工位 W1，共用会话架构版）。
  *
- * 假会话注入（与 compiler-adapter / simulator-adapter 测试同风格）。覆盖：
- * 启动（前置独占顺序 / 会话入参 / debugBegin）、单步推进、步过、步出、
- * 继续到 completed、断点同步序列（当前文件生效 / 跨文件只记录 / 停点
- * 文件变化重同步 / 下发换算后的拼接源行号）、行映射与坐标换算（手写源
- * 正反换算 + 真实转译器输出对齐）、编译失败 reject、会话死清理、
- * evaluate、stop、订阅退订。
+ * 假仿真句柄（SimSessionAccess）+ 假会话注入。覆盖：开始需仿真在跑 /
+ * 暂停+debugBegin / 单步推进 / 步过 / 步出 / completed 自动恢复扫描并退出
+ * 调试态 / ⏹ 只暂停不销毁 / 会话死清理 / 断点（无会话记录 + start 补同步、
+ * 当前文件生效、跨文件只记录、停点文件变化重同步）/ 行映射与坐标换算
+ * （手写源 + 真实转译器输出）/ evaluate / stop / 订阅退订。
  */
 
 import type { PLCProjectData } from '../../../shared/ports/types'
 import { createWebDebugSession, getWebDebugSession } from '../debug-session'
-import type { StatementDebugState, WebDebugSession } from '../debug-session'
+import type { SimSessionAccess, StatementDebugState, WebDebugSession } from '../debug-session'
 import { resolveProjectContext } from '../plc-project-context'
 import type { ProjectSessionContext } from '../plc-project-context'
-import type { CreateWasmSessionOptions, DebugStepResult, WasmSession } from '../wasm'
+import type { DebugStepResult, WasmSession } from '../wasm'
 import { WasmSessionError } from '../wasm'
 
 // ---------------------------------------------------------------------------
@@ -144,6 +143,40 @@ function createFakeSession(): FakeSession {
 }
 
 // ---------------------------------------------------------------------------
+// 假仿真句柄
+// ---------------------------------------------------------------------------
+
+interface FakeSim {
+  running: boolean
+  session: WasmSession | null
+  pauseCount: number
+  resumeCount: number
+}
+
+function createFakeSim(session: WasmSession | null): { sim: FakeSim; access: SimSessionAccess } {
+  const sim: FakeSim = { running: session !== null, session, pauseCount: 0, resumeCount: 0 }
+  const access: SimSessionAccess = {
+    isScanRunning: () => sim.running && sim.session !== null,
+    pauseScan: async () => {
+      if (!(sim.running && sim.session !== null)) {
+        return false
+      }
+      sim.pauseCount += 1
+      return true
+    },
+    resumeScan: async () => {
+      if (sim.session === null) {
+        return false
+      }
+      sim.resumeCount += 1
+      return true
+    },
+    getActiveSession: () => sim.session,
+  }
+  return { sim, access }
+}
+
+// ---------------------------------------------------------------------------
 // 工程上下文夹具
 // ---------------------------------------------------------------------------
 
@@ -201,28 +234,17 @@ function contextFixture(overrides: Partial<ProjectSessionContext> = {}): Project
 interface Harness {
   session: WebDebugSession
   fake: FakeSession
-  created: CreateWasmSessionOptions[]
-  releaseExclusive: jest.Mock
-  log: string[]
+  sim: FakeSim
 }
 
 function createHarness(context: ProjectSessionContext | null = contextFixture()): Harness {
   const fake = createFakeSession()
-  const created: CreateWasmSessionOptions[] = []
-  const log: string[] = []
-  const releaseExclusive = jest.fn(async () => {
-    log.push('releaseExclusive')
-  })
+  const { sim, access } = createFakeSim(fake.session)
   const session = createWebDebugSession({
     resolveContext: () => context,
-    createSession: async (options) => {
-      log.push('createSession')
-      created.push(options)
-      return fake.session
-    },
-    releaseExclusive,
+    sim: access,
   })
-  return { session, fake, created, releaseExclusive, log }
+  return { session, fake, sim }
 }
 
 /** 冲刷 fire-and-forget 的断点同步（宏任务排干全部微任务）。 */
@@ -233,14 +255,39 @@ const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 
 // ---------------------------------------------------------------------------
 
 describe('start', () => {
-  it('前置独占先行，再以工程上下文建会话并 debugBegin', async () => {
-    const { session, fake, created, releaseExclusive, log } = createHarness()
+  it('仿真未运行：reject + state.error，不暂停', async () => {
+    const { session, sim } = createHarness()
+    sim.running = false
+    await expect(session.start()).rejects.toThrow('仿真未运行')
+    expect(session.getState()).toMatchObject({ active: false, error: '仿真未运行' })
+    expect(sim.pauseCount).toBe(0)
+  })
+
+  it('暂停扫描循环 + 同一会话 debugBegin + 进入调试态', async () => {
+    const { session, fake, sim } = createHarness()
     await session.start()
-    expect(releaseExclusive).toHaveBeenCalledTimes(1)
-    expect(log).toEqual(['releaseExclusive', 'createSession'])
-    expect(created[0]).toEqual({ source: SOURCE, entry: 'Main', cycleTimeMs: 20 })
+    expect(sim.pauseCount).toBe(1)
     expect(fake.calls).toContain('debugBegin')
     expect(session.getState()).toEqual({ active: true, stopped: true, line: null, file: 'Main', cycle: 0 })
+  })
+
+  it('debugBegin 失败：reject，会话不销毁（归仿真器所有）', async () => {
+    const fake = createFakeSession()
+    fake.failBegin(new WasmSessionError('no PROGRAM POU found', 'rpc'))
+    const { sim, access } = createFakeSim(fake.session)
+    const session = createWebDebugSession({
+      resolveContext: () => contextFixture(),
+      sim: access,
+    })
+    await expect(session.start()).rejects.toThrow('no PROGRAM POU found')
+    expect(fake.isDestroyed()).toBe(false)
+    expect(session.getState()).toMatchObject({ active: false, error: 'no PROGRAM POU found' })
+  })
+
+  it('无工程上下文：行映射降级（file null），调试仍可进入', async () => {
+    const { session } = createHarness(null)
+    await session.start()
+    expect(session.getState()).toMatchObject({ active: true, stopped: true, file: null })
   })
 
   it('入口为 null 时 state.file 为 null（rbcpp 自取第一个 PROGRAM，无法定位节）', async () => {
@@ -255,11 +302,10 @@ describe('start', () => {
     expect(session.getState().file).toBeNull()
   })
 
-  it('重复 start 拒绝，不建第二个会话', async () => {
-    const { session, created } = createHarness()
+  it('重复 start 拒绝', async () => {
+    const { session } = createHarness()
     await session.start()
     await expect(session.start()).rejects.toThrow('调试会话已在运行')
-    expect(created).toHaveLength(1)
   })
 
   it('并发 start 拒绝', async () => {
@@ -268,61 +314,10 @@ describe('start', () => {
     await expect(session.start()).rejects.toThrow('正在启动')
     await first
   })
-
-  it('无打开工程：reject 且置 error', async () => {
-    const { session } = createHarness(null)
-    await expect(session.start()).rejects.toThrow('无打开的工程')
-    expect(session.getState()).toMatchObject({ active: false, error: '无打开的工程，无法开始调试' })
-  })
-
-  it('转译失败（source=null）：reject 带转译错误', async () => {
-    const { session } = createHarness(contextFixture({ source: null, errors: ['POU "X" 编译失败'] }))
-    await expect(session.start()).rejects.toThrow('POU "X" 编译失败')
-    expect(session.getState()).toMatchObject({ active: false, error: 'POU "X" 编译失败' })
-  })
-
-  it('会话构建失败（源码编译不过）：reject + state.error', async () => {
-    const session = createWebDebugSession({
-      resolveContext: () => contextFixture(),
-      createSession: async () => {
-        throw new WasmSessionError('parse error: line 3', 'rpc')
-      },
-      releaseExclusive: async () => {},
-    })
-    await expect(session.start()).rejects.toThrow('parse error: line 3')
-    expect(session.getState()).toMatchObject({ active: false, error: 'parse error: line 3' })
-  })
-
-  it('debugBegin 失败：销毁会话并 reject', async () => {
-    const fake = createFakeSession()
-    fake.failBegin(new WasmSessionError('no PROGRAM POU found', 'rpc'))
-    const session = createWebDebugSession({
-      resolveContext: () => contextFixture(),
-      createSession: async () => fake.session,
-      releaseExclusive: async () => {},
-    })
-    await expect(session.start()).rejects.toThrow('no PROGRAM POU found')
-    expect(fake.isDestroyed()).toBe(true)
-    expect(session.getState()).toMatchObject({ active: false, error: 'no PROGRAM POU found' })
-  })
-
-  it('前置独占失败：reject 且不建会话', async () => {
-    const session = createWebDebugSession({
-      resolveContext: () => contextFixture(),
-      createSession: async () => {
-        throw new Error('不应到达')
-      },
-      releaseExclusive: async () => {
-        throw new Error('simulator stop failed')
-      },
-    })
-    await expect(session.start()).rejects.toThrow('simulator stop failed')
-    expect(session.getState()).toMatchObject({ active: false, error: 'simulator stop failed' })
-  })
 })
 
 // ---------------------------------------------------------------------------
-// 步进（state.line 为编辑器坐标）
+// 步进（state.line 为编辑器坐标；completed 自动恢复扫描并退出调试态）
 // ---------------------------------------------------------------------------
 
 describe('步进', () => {
@@ -352,31 +347,34 @@ describe('步进', () => {
     expect(state).toMatchObject({ stopped: true, line: 2, file: 'Main', cycle: 3 })
   })
 
-  it('继续到 completed：stopped=false，line/file 清空', async () => {
-    const { session, fake } = createHarness()
+  it('继续到 completed：自动恢复扫描循环并退出调试态', async () => {
+    const { session, fake, sim } = createHarness()
     await session.start()
     fake.queue({ cycle: 4, line: null, column: null, completed: true })
     const state = await session.resume()
     expect(fake.calls).toContain('debugContinue')
-    expect(state).toEqual({ active: true, stopped: false, line: null, file: null, cycle: 4 })
+    expect(sim.resumeCount).toBe(1)
+    expect(state).toEqual({ active: false, stopped: false, line: null, file: null, cycle: 4 })
   })
 
-  it('继续停在断点：stopped=true', async () => {
-    const { session, fake } = createHarness()
+  it('继续停在断点：stopped=true，不恢复扫描', async () => {
+    const { session, fake, sim } = createHarness()
     await session.start()
     fake.queue({ cycle: 5, line: 19, column: 3, completed: false })
     const state = await session.resume()
+    expect(sim.resumeCount).toBe(0)
     expect(state).toMatchObject({ stopped: true, line: 1, file: 'Main', cycle: 5 })
   })
 
-  it('completed 后再步进：自动开始新扫描（无额外守卫）', async () => {
+  it('completed 退出后再步进：非调试态 no-op（不驱动会话）', async () => {
     const { session, fake } = createHarness()
     await session.start()
     fake.queue({ cycle: 6, line: null, column: null, completed: true })
     await session.resume()
-    fake.queue({ cycle: 7, line: 19, column: 3, completed: false })
+    fake.calls.length = 0
     const state = await session.step()
-    expect(state).toMatchObject({ stopped: true, cycle: 7, file: 'Main' })
+    expect(state).toMatchObject({ active: false })
+    expect(fake.calls).not.toContain('debugStep')
   })
 
   it('未启动时步进：原样返回当前状态', async () => {
@@ -391,6 +389,14 @@ describe('步进', () => {
     fake.queue({ cycle: 8, line: 999, column: null, completed: false })
     const state = await session.step()
     expect(state).toEqual({ active: true, stopped: true, line: null, file: null, cycle: 8 })
+  })
+
+  it('调试中仿真被停（会话消失）：会话死清理', async () => {
+    const { session, sim } = createHarness()
+    await session.start()
+    sim.session = null
+    const state = await session.step()
+    expect(state).toMatchObject({ active: false, stopped: false, error: '仿真会话已不存在' })
   })
 })
 
@@ -420,6 +426,24 @@ describe('断点', () => {
     await session.start()
     session.toggleBreakpoint(2, 'Main')
     expect(session.getBreakpoints()).toEqual([{ file: 'Main', line: 2 }])
+  })
+
+  it('无会话时断点只记录，start（会话建立）后补同步', async () => {
+    const fake = createFakeSession()
+    const { sim, access } = createFakeSim(null)
+    const session = createWebDebugSession({
+      resolveContext: () => contextFixture(),
+      sim: access,
+    })
+    expect(session.toggleBreakpoint(1, 'Main')).toBe(true)
+    await flush()
+    expect(fake.added).toEqual([])
+
+    // 仿真起来（会话建立）→ start 补同步。
+    sim.session = fake.session
+    sim.running = true
+    await session.start()
+    expect(fake.added).toEqual([19])
   })
 
   it('跨文件断点只记录不下发（v1）；会话停到该文件时重同步生效', async () => {
@@ -568,10 +592,10 @@ describe('行映射', () => {
     expect(helperStart).toBeGreaterThan(0)
 
     const fake = createFakeSession()
+    const { access } = createFakeSim(fake.session)
     const session = createWebDebugSession({
       resolveContext: () => context,
-      createSession: async () => fake.session,
-      releaseExclusive: async () => {},
+      sim: access,
     })
     await session.start()
     expect(session.getState().file).toBe('Main')
@@ -615,8 +639,19 @@ describe('会话死', () => {
 })
 
 // ---------------------------------------------------------------------------
-// evaluate / stop / 订阅
+// 非调试态 resume / evaluate / stop / 订阅
 // ---------------------------------------------------------------------------
+
+describe('非调试态 resume', () => {
+  it('⏹ 暂停后 ⏩ 恢复扫描循环，状态不变', async () => {
+    const { session, sim } = createHarness()
+    await session.stop()
+    expect(sim.pauseCount).toBe(1)
+    const state = await session.resume()
+    expect(sim.resumeCount).toBe(1)
+    expect(state).toMatchObject({ active: false, stopped: false })
+  })
+})
 
 describe('evaluate', () => {
   it('成功返回值；失败返回 error；未启动拒绝', async () => {
@@ -633,13 +668,21 @@ describe('evaluate', () => {
 })
 
 describe('stop', () => {
-  it('销毁会话并复位状态；幂等', async () => {
-    const { session, fake } = createHarness()
+  it('⏹ = 暂停：不销毁会话、退出调试态、幂等', async () => {
+    const { session, fake, sim } = createHarness()
     await session.start()
     await session.stop()
-    expect(fake.isDestroyed()).toBe(true)
+    expect(fake.isDestroyed()).toBe(false)
+    expect(sim.pauseCount).toBe(2)
     expect(session.getState()).toEqual({ active: false, stopped: false, line: null, file: null, cycle: 0 })
     await session.stop()
+    expect(session.getState().active).toBe(false)
+  })
+
+  it('非调试态 stop 也暂停扫描循环', async () => {
+    const { session, sim } = createHarness()
+    await session.stop()
+    expect(sim.pauseCount).toBe(1)
     expect(session.getState().active).toBe(false)
   })
 })

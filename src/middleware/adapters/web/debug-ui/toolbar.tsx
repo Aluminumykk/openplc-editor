@@ -7,9 +7,11 @@
  * 运行/调试入口同列）。
  *
  * 接线（冻结 API）：
- * - 会话：`getWebDebugSession()`（W1 debug-session.ts）。按钮按状态禁用：
- *   未激活仅"开始"可用；激活且未停止仅"继续/停止"可用；停止时单步族/继续/停止/求值可用。
- *   初始状态取 `getState()`（HMR 重挂载后会话可能仍活着）。
+ * - 会话：`getWebDebugSession()`（W1 debug-session.ts）。按钮按状态 + 仿真
+ *   运行禁用：▶ 开始 / ⏹ 暂停需「仿真在跑且非调试态」（⏹ 语义=暂停：只停
+ *   扫描循环，会话保留）；调试态停止时单步族/⏩ 继续/求值可用；⏩ 在非调试
+ *   态也可用（恢复扫描循环）。初始状态取 `getState()`（HMR 重挂载后会话
+ *   可能仍活着）；仿真运行态无订阅机制，500ms 轮询。
  * - 断点：`registerBreakpointHandler`（W2 decorations.ts）收到字形边距点击后
  *   `toggleBreakpoint(line, 当前文件)`，字形与徽标都以会话 `getBreakpoints()`
  *   清单为事实源重刷（文件 = 编辑器 model URI 的节名，见 fileOfEditor）。
@@ -22,6 +24,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { getWebDebugSession, type StatementDebugState } from '../debug-session'
 import { t } from '../i18n-web'
+import { isSimScanRunning } from '../simulator-adapter'
 import { registerBreakpointHandler, setBreakpointGlyphs, showCurrentLine } from './decorations'
 
 /** 最近一次广播的 monaco 编辑器实例（showCurrentLine 的目标）。 */
@@ -70,17 +73,23 @@ interface ControlDef {
   key: string
   glyph: string
   label: string
-  disabled: (active: boolean, stopped: boolean) => boolean
+  disabled: (active: boolean, stopped: boolean, simRunning: boolean) => boolean
   run: (session: ReturnType<typeof getWebDebugSession>) => unknown
 }
 
+/**
+ * 禁用矩阵（simRunning = 仿真会话存活，扫描循环可能正被调试/暂停停着）：
+ * - ▶ 开始 / ⏹ 暂停：仿真在跑且非调试态才可用（两者互斥于调试态）。
+ * - 单步族：调试态且停在语句上。
+ * - ⏩ 继续：调试态（debugContinue）或非调试态且仿真在跑（恢复扫描）。
+ */
 const CONTROLS: ControlDef[] = [
-  { key: 'start', glyph: '▶', label: 'debug.start', disabled: (a) => a, run: (s) => s.start() },
+  { key: 'start', glyph: '▶', label: 'debug.start', disabled: (a, _s, simRunning) => a || !simRunning, run: (s) => s.start() },
   { key: 'step', glyph: '↧', label: 'debug.step', disabled: (a, s) => !a || !s, run: (s) => s.step() },
   { key: 'stepOver', glyph: '⤳', label: 'debug.stepOver', disabled: (a, s) => !a || !s, run: (s) => s.stepOver() },
   { key: 'stepOut', glyph: '↥', label: 'debug.stepOut', disabled: (a, s) => !a || !s, run: (s) => s.stepOut() },
-  { key: 'resume', glyph: '⏩', label: 'debug.resume', disabled: (a) => !a, run: (s) => s.resume() },
-  { key: 'stop', glyph: '⏹', label: 'debug.stop', disabled: (a) => !a, run: (s) => s.stop() },
+  { key: 'resume', glyph: '⏩', label: 'debug.resume', disabled: (a, _s, simRunning) => !a && !simRunning, run: (s) => s.resume() },
+  { key: 'stop', glyph: '⏹', label: 'debug.pause', disabled: (a, _s, simRunning) => a || !simRunning, run: (s) => s.stop() },
 ]
 
 export function DebugToolbar(): JSX.Element {
@@ -88,7 +97,14 @@ export function DebugToolbar(): JSX.Element {
   const [breakpointCount, setBreakpointCount] = useState(0)
   const [evalOpen, setEvalOpen] = useState(false)
   const [evalResult, setEvalResult] = useState('')
+  const [simRunning, setSimRunning] = useState(() => isSimScanRunning())
   const evalInputRef = useRef<HTMLInputElement | null>(null)
+
+  // 仿真运行态没有订阅机制：500ms 轮询（▶ 开始 / ⏹ 暂停 / ⏩ 的禁用态依赖它）。
+  useEffect(() => {
+    const timer = setInterval(() => setSimRunning(isSimScanRunning()), 500)
+    return () => clearInterval(timer)
+  }, [])
 
   // 初始状态 + 订阅：刷新按钮/状态点，并同步当前行高亮（未停止 → null 清除）。
   useEffect(() => {
@@ -172,7 +188,7 @@ export function DebugToolbar(): JSX.Element {
           key={control.key}
           type='button'
           className={`wdb-strip-btn wdb-strip-${control.key}`}
-          disabled={control.disabled(active, stopped)}
+          disabled={control.disabled(active, stopped, simRunning)}
           title={t(control.label)}
           onClick={() => invoke(control.run)}
         >

@@ -6,6 +6,7 @@
     "stepOut": "Step Out",
     "resume": "Resume",
     "stop": "Stop",
+    "pause": "Pause",
     "evaluatePlaceholder": "Evaluate expression…",
     "stateStopped": "Stopped",
     "stateRunning": "Running",

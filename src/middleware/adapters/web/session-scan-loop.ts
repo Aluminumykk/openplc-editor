@@ -25,6 +25,10 @@ export interface ScanLoopDeps {
 export interface ScanLoop {
   start(): void
   stop(): void
+  /** 暂停：清 interval（在途的那次 step 仍会跑完并回调）。幂等。 */
+  pause(): void
+  /** 恢复：重起 interval（已在跑则 no-op）。与 start 同语义。 */
+  resume(): void
   isRunning(): boolean
 }
 
@@ -37,6 +41,14 @@ export function createScanLoop(deps: ScanLoopDeps): ScanLoop {
       clearInterval(timer)
       timer = null
     }
+  }
+
+  // start / resume 同语义：已在跑（timer 非空）则 no-op，幂等。
+  const begin = (): void => {
+    if (timer !== null) {
+      return
+    }
+    timer = setInterval(tick, deps.periodMs)
   }
 
   const tick = (): void => {
@@ -58,13 +70,10 @@ export function createScanLoop(deps: ScanLoopDeps): ScanLoop {
   }
 
   return {
-    start(): void {
-      if (timer !== null) {
-        return
-      }
-      timer = setInterval(tick, deps.periodMs)
-    },
+    start: begin,
     stop,
+    pause: stop,
+    resume: begin,
     isRunning(): boolean {
       return timer !== null
     },

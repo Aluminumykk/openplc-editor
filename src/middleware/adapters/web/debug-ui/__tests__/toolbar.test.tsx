@@ -2,8 +2,8 @@
  * 调试工具栏（W3，左侧栏竖排改版）渲染测试：假 session 覆盖 W1 冻结 API
  * （WebDebugSession），decorations/i18n 用真实模块（纯逻辑，jsdom 可跑）。
  *
- * 覆盖：按钮禁用矩阵（未激活 / 激活运行中 / 激活停止）、求值回车（信封，
- * 经 ƒx 弹层）、断点字形点击切换与徽标（会话清单为事实源）、
+ * 覆盖：按钮禁用矩阵（未激活+仿真在跑 / 仿真未运行 / 激活运行中 / 激活停止）、
+ * 求值回车（信封，经 ƒx 弹层）、断点字形点击切换与徽标（会话清单为事实源）、
  * 当前行高亮接线、状态点 title（stopped@file:line / error）。
  */
 
@@ -25,6 +25,7 @@ const mockToggleBreakpoint = jest.fn()
 const mockGetBreakpoints = jest.fn()
 const mockGetState = jest.fn()
 const mockOnStateChange = jest.fn()
+const mockIsSimRunning = jest.fn()
 
 jest.mock('../../debug-session', () => ({
   getWebDebugSession: () => ({
@@ -41,6 +42,11 @@ jest.mock('../../debug-session', () => ({
     evaluate: mockEvaluate,
     onStateChange: mockOnStateChange,
   }),
+}))
+
+jest.mock('../../simulator-adapter', () => ({
+  // 箭头函数延迟引用：mock 工厂在 import 期执行，那时 const 还没初始化（TDZ）。
+  isSimScanRunning: () => mockIsSimRunning(),
 }))
 
 // ---- 假编辑器（与 W2 decorations 测试同构：结构鸭子，不 import monaco）----
@@ -163,6 +169,7 @@ beforeEach(() => {
   stateListener = null
   breakpoints = createFakeBreakpointStore()
 
+  mockIsSimRunning.mockReturnValue(true)
   mockGetState.mockReturnValue(IDLE)
   mockGetBreakpoints.mockImplementation(() => breakpoints.list())
   mockToggleBreakpoint.mockImplementation((line: number, file: string) => breakpoints.toggle(line, file))
@@ -175,35 +182,56 @@ beforeEach(() => {
 })
 
 describe('DebugToolbar 按钮禁用矩阵', () => {
-  it('未激活：仅"开始"可用，其余按钮禁用，ƒx 求值禁用', () => {
+  it('未激活 + 仿真在跑："开始"/"暂停"/"继续"可用，单步族/求值禁用', () => {
     render(<DebugToolbar />)
 
     expect(button(t('debug.start')).disabled).toBe(false)
-    for (const label of [t('debug.step'), t('debug.stepOver'), t('debug.stepOut'), t('debug.resume'), t('debug.stop')]) {
+    expect(button(t('debug.pause')).disabled).toBe(false)
+    // ⏩ 在非调试态 = 恢复扫描循环（⏹ 暂停后用；步进中点击为幂等 no-op）。
+    expect(button(t('debug.resume')).disabled).toBe(false)
+    for (const label of [t('debug.step'), t('debug.stepOver'), t('debug.stepOut')]) {
       expect(button(label).disabled).toBe(true)
     }
     expect(button(t('debug.evaluate')).disabled).toBe(true)
   })
 
-  it('激活且运行中（stopped=false）：仅"继续/停止"可用', () => {
+  it('仿真未运行："开始"/"暂停"/"继续"全禁用（开始需仿真在跑）', () => {
+    mockIsSimRunning.mockReturnValue(false)
+    render(<DebugToolbar />)
+
+    for (const label of [
+      t('debug.start'),
+      t('debug.pause'),
+      t('debug.resume'),
+      t('debug.step'),
+      t('debug.stepOver'),
+      t('debug.stepOut'),
+    ]) {
+      expect(button(label).disabled).toBe(true)
+    }
+    expect(button(t('debug.evaluate')).disabled).toBe(true)
+  })
+
+  it('激活且运行中（stopped=false）：仅"继续"可用（"开始/暂停"与调试态互斥）', () => {
     render(<DebugToolbar />)
     pushState(RUNNING)
 
     expect(button(t('debug.start')).disabled).toBe(true)
+    expect(button(t('debug.pause')).disabled).toBe(true)
     for (const label of [t('debug.step'), t('debug.stepOver'), t('debug.stepOut')]) {
       expect(button(label).disabled).toBe(true)
     }
     expect(button(t('debug.resume')).disabled).toBe(false)
-    expect(button(t('debug.stop')).disabled).toBe(false)
     expect(button(t('debug.evaluate')).disabled).toBe(true)
   })
 
-  it('激活且停止：单步族/继续/停止/求值可用，"开始"禁用', () => {
+  it('激活且停止：单步族/继续/求值可用，"开始/暂停"禁用', () => {
     render(<DebugToolbar />)
     pushState(STOPPED)
 
     expect(button(t('debug.start')).disabled).toBe(true)
-    for (const label of [t('debug.step'), t('debug.stepOver'), t('debug.stepOut'), t('debug.resume'), t('debug.stop')]) {
+    expect(button(t('debug.pause')).disabled).toBe(true)
+    for (const label of [t('debug.step'), t('debug.stepOver'), t('debug.stepOut'), t('debug.resume')]) {
       expect(button(label).disabled).toBe(false)
     }
     expect(button(t('debug.evaluate')).disabled).toBe(false)
@@ -219,16 +247,16 @@ describe('DebugToolbar 按钮禁用矩阵', () => {
     expect(button(t('debug.step')).disabled).toBe(true)
   })
 
-  it('按钮点击转发到会话（开始/单步/停止）', () => {
+  it('按钮点击转发到会话（开始/暂停/单步）', () => {
     render(<DebugToolbar />)
     fireEvent.click(button(t('debug.start')))
+    fireEvent.click(button(t('debug.pause')))
     expect(mockStart).toHaveBeenCalledTimes(1)
+    expect(mockStop).toHaveBeenCalledTimes(1)
 
     pushState(STOPPED)
     fireEvent.click(button(t('debug.step')))
-    fireEvent.click(button(t('debug.stop')))
     expect(mockStep).toHaveBeenCalledTimes(1)
-    expect(mockStop).toHaveBeenCalledTimes(1)
   })
 })
 

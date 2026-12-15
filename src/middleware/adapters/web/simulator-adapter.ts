@@ -31,6 +31,59 @@ import { fnv1aHex } from './stable-hash'
 import type { CreateWasmSessionOptions, WasmSession } from './wasm'
 import { createWasmSession } from './wasm'
 
+// ---------------------------------------------------------------------------
+// 模块级「当前仿真」句柄 —— 语句级调试（debug-session.ts）经此共享同一会话：
+// 会话唯一且归仿真器所有，调试只是暂停扫描循环后在同一会话上步进。
+// 每页只有一个仿真适配器实例；测试里多实例并存时，最后 loadFirmware 者胜出。
+// ---------------------------------------------------------------------------
+
+let activeSession: WasmSession | null = null
+let activeLoop: ScanLoop | null = null
+let activeRunning = false
+
+function setActive(session: WasmSession | null, loop: ScanLoop | null, running: boolean): void {
+  activeSession = session
+  activeLoop = loop
+  activeRunning = running
+}
+
+/**
+ * 当前仿真会话（调试的操作对象）；无仿真 = null。
+ */
+export function getActiveSimSession(): WasmSession | null {
+  return activeSession
+}
+
+/**
+ * 仿真是否在跑（会话存活；扫描循环可能被调试/暂停停着——那不算「没在跑」，
+ * 调试入口据此判断可用性）。
+ */
+export function isSimScanRunning(): boolean {
+  return activeRunning && activeSession !== null
+}
+
+/**
+ * 暂停扫描循环（幂等；调试 start 与 ⏹ 暂停共用）。false = 无仿真会话。
+ */
+export function pauseSimScan(): Promise<boolean> {
+  if (!isSimScanRunning()) {
+    return Promise.resolve(false)
+  }
+  activeLoop?.pause()
+  return Promise.resolve(true)
+}
+
+/**
+ * 恢复扫描循环（幂等；completed 自动恢复与 ⏩ 恢复共用）。false = 无仿真会话。
+ */
+export function resumeSimScan(): Promise<boolean> {
+  if (!isSimScanRunning()) {
+    return Promise.resolve(false)
+  }
+  activeLoop?.resume()
+  return Promise.resolve(true)
+}
+
 /** 测试注入口。 */
 export interface WebSimulatorAdapterDeps {
   createSession?: (options: CreateWasmSessionOptions) => Promise<WasmSession>
@@ -68,6 +121,13 @@ export function createWebSimulatorAdapter(deps: WebSimulatorAdapterDeps = {}): S
   // 闭包判定而非 `this.isRunning()`：端口方法可能被解构后调用。
   const isRunningNow = (): boolean => running && session !== null
 
+  // 本适配器拥有模块级「当前仿真」句柄时才释放（多实例并存不误伤他人）。
+  const releaseActiveIfOwned = (): void => {
+    if (activeSession === session || activeLoop === loop) {
+      setActive(null, null, false)
+    }
+  }
+
   const emitLog = (line: string, stream: 'stdout' | 'stderr'): void => {
     for (const listener of logListeners) listener(line, stream)
   }
@@ -75,6 +135,7 @@ export function createWebSimulatorAdapter(deps: WebSimulatorAdapterDeps = {}): S
   const die = (error: Error): void => {
     // 程序崩溃语义：推 stderr、停循环、销毁会话、广播停止。
     emitLog(error.message, 'stderr')
+    releaseActiveIfOwned()
     loop?.stop()
     loop = null
     running = false
@@ -112,6 +173,7 @@ export function createWebSimulatorAdapter(deps: WebSimulatorAdapterDeps = {}): S
       }
       // 已有会话：先干净地停下（桌面语义：一次只跑一个固件）。
       if (session) {
+        releaseActiveIfOwned()
         loop?.stop()
         const previous = session
         session = null
@@ -153,6 +215,7 @@ export function createWebSimulatorAdapter(deps: WebSimulatorAdapterDeps = {}): S
       })
       running = true
       loop.start()
+      setActive(session, loop, true)
       return { success: true }
     },
 
@@ -166,6 +229,7 @@ export function createWebSimulatorAdapter(deps: WebSimulatorAdapterDeps = {}): S
     },
 
     async stop(): Promise<{ success: boolean }> {
+      releaseActiveIfOwned()
       loop?.stop()
       loop = null
       const current = session
