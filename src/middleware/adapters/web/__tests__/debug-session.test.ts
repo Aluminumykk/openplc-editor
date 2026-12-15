@@ -1,0 +1,585 @@
+/**
+ * debug-session 单测（工位 W1）。
+ *
+ * 假会话注入（与 compiler-adapter / simulator-adapter 测试同风格）。覆盖：
+ * 启动（前置独占顺序 / 会话入参 / debugBegin）、单步推进、步过、步出、
+ * 继续到 completed、断点同步序列（当前文件生效 / 跨文件只记录 / 停点
+ * 文件变化重同步）、行映射（手写源 + 真实转译器输出）、编译失败 reject、
+ * 会话死清理、evaluate、stop、订阅退订。
+ */
+
+import type { PLCProjectData } from '../../../shared/ports/types'
+import { createWebDebugSession, getWebDebugSession } from '../debug-session'
+import type { StatementDebugState, WebDebugSession } from '../debug-session'
+import { resolveProjectContext } from '../plc-project-context'
+import type { ProjectSessionContext } from '../plc-project-context'
+import type { CreateWasmSessionOptions, DebugStepResult, WasmSession } from '../wasm'
+import { WasmSessionError } from '../wasm'
+
+// ---------------------------------------------------------------------------
+// 假会话
+// ---------------------------------------------------------------------------
+
+interface FakeSession {
+  session: WasmSession
+  /** 调用日志（断言顺序/序列）。 */
+  calls: string[]
+  /** debugAddBreakpoint 收到的拼接源行号。 */
+  added: number[]
+  queue(result: DebugStepResult): void
+  /** 下一个步进类调用（step/stepOver/stepOut/continue）抛此错误。 */
+  failNextStep(error: Error): void
+  /** debugBegin 抛此错误。 */
+  failBegin(error: Error): void
+  setEvaluate(value: unknown): void
+  failEvaluate(error: Error): void
+  isDestroyed(): boolean
+}
+
+function createFakeSession(): FakeSession {
+  const calls: string[] = []
+  const added: number[] = []
+  const stepQueue: DebugStepResult[] = []
+  let nextStepError: Error | null = null
+  let beginError: Error | null = null
+  let evaluateValue: unknown = null
+  let nextEvaluateError: Error | null = null
+  let destroyed = false
+
+  const takeStep = (): DebugStepResult => {
+    if (nextStepError !== null) {
+      const error = nextStepError
+      nextStepError = null
+      throw error
+    }
+    return stepQueue.shift() ?? { cycle: 0, line: null, column: null, completed: false }
+  }
+
+  const session: WasmSession = {
+    isWasm: true,
+    async step() {
+      throw new Error('step 不应被调试会话调用')
+    },
+    async stepTraced() {
+      throw new Error('stepTraced 不应被调试会话调用')
+    },
+    async snapshot() {
+      throw new Error('snapshot 不应被调试会话调用')
+    },
+    async read() {
+      throw new Error('read 不应被调试会话调用')
+    },
+    async write() {
+      throw new Error('write 不应被调试会话调用')
+    },
+    async force() {
+      throw new Error('force 不应被调试会话调用')
+    },
+    async debugBegin() {
+      calls.push('debugBegin')
+      if (beginError !== null) {
+        const error = beginError
+        beginError = null
+        throw error
+      }
+    },
+    async debugStep() {
+      calls.push('debugStep')
+      return takeStep()
+    },
+    async debugStepOver() {
+      calls.push('debugStepOver')
+      return takeStep()
+    },
+    async debugStepOut() {
+      calls.push('debugStepOut')
+      return takeStep()
+    },
+    async debugContinue() {
+      calls.push('debugContinue')
+      return takeStep()
+    },
+    async debugAddBreakpoint(line: number) {
+      calls.push(`debugAddBreakpoint:${line}`)
+      added.push(line)
+    },
+    async debugClearBreakpoints() {
+      calls.push('debugClearBreakpoints')
+    },
+    async debugEvaluate() {
+      calls.push('debugEvaluate')
+      if (nextEvaluateError !== null) {
+        const error = nextEvaluateError
+        nextEvaluateError = null
+        throw error
+      }
+      return evaluateValue
+    },
+    async destroy() {
+      calls.push('destroy')
+      destroyed = true
+    },
+  }
+
+  return {
+    session,
+    calls,
+    added,
+    queue: (result) => stepQueue.push(result),
+    failNextStep: (error) => {
+      nextStepError = error
+    },
+    failBegin: (error) => {
+      beginError = error
+    },
+    setEvaluate: (value) => {
+      evaluateValue = value
+    },
+    failEvaluate: (error) => {
+      nextEvaluateError = error
+    },
+    isDestroyed: () => destroyed,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 工程上下文夹具
+// ---------------------------------------------------------------------------
+
+/**
+ * 手写拼接源（与转译器输出同构）：
+ *   1 TYPE / 2 成员 / 3 END_TYPE / 4 空行（分隔，归 Types 节）
+ *   5 PROGRAM Helper / 6 体 / 7 END_PROGRAM / 8 空行
+ *   9 PROGRAM Main / 10 体 / 11 END_PROGRAM / 12 空行
+ *   13 CONFIGURATION Config0 / 14 END_CONFIGURATION
+ */
+const SOURCE = [
+  'TYPE',
+  '  T : INT;',
+  'END_TYPE',
+  '',
+  'PROGRAM Helper',
+  '  H := 1;',
+  'END_PROGRAM',
+  '',
+  'PROGRAM Main',
+  '  X := 1;',
+  'END_PROGRAM',
+  '',
+  'CONFIGURATION Config0',
+  'END_CONFIGURATION',
+].join('\n')
+
+function contextFixture(overrides: Partial<ProjectSessionContext> = {}): ProjectSessionContext {
+  return {
+    source: SOURCE,
+    errors: [],
+    entry: 'Main',
+    cycleTimeMs: 20,
+    instanceName: 'MainInstance',
+    ...overrides,
+  }
+}
+
+interface Harness {
+  session: WebDebugSession
+  fake: FakeSession
+  created: CreateWasmSessionOptions[]
+  releaseExclusive: jest.Mock
+  log: string[]
+}
+
+function createHarness(context: ProjectSessionContext | null = contextFixture()): Harness {
+  const fake = createFakeSession()
+  const created: CreateWasmSessionOptions[] = []
+  const log: string[] = []
+  const releaseExclusive = jest.fn(async () => {
+    log.push('releaseExclusive')
+  })
+  const session = createWebDebugSession({
+    resolveContext: () => context,
+    createSession: async (options) => {
+      log.push('createSession')
+      created.push(options)
+      return fake.session
+    },
+    releaseExclusive,
+  })
+  return { session, fake, created, releaseExclusive, log }
+}
+
+/** 冲刷 fire-and-forget 的断点同步（宏任务排干全部微任务）。 */
+const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
+
+// ---------------------------------------------------------------------------
+// 启动
+// ---------------------------------------------------------------------------
+
+describe('start', () => {
+  it('前置独占先行，再以工程上下文建会话并 debugBegin', async () => {
+    const { session, fake, created, releaseExclusive, log } = createHarness()
+    await session.start()
+    expect(releaseExclusive).toHaveBeenCalledTimes(1)
+    expect(log).toEqual(['releaseExclusive', 'createSession'])
+    expect(created[0]).toEqual({ source: SOURCE, entry: 'Main', cycleTimeMs: 20 })
+    expect(fake.calls).toContain('debugBegin')
+    expect(session.getState()).toEqual({ active: true, stopped: true, line: null, file: 'Main', cycle: 0 })
+  })
+
+  it('入口为 null 时 state.file 为 null（rbcpp 自取第一个 PROGRAM，无法定位节）', async () => {
+    const { session } = createHarness(contextFixture({ entry: null }))
+    await session.start()
+    expect(session.getState().file).toBeNull()
+  })
+
+  it('入口不在节映射里 → file null', async () => {
+    const { session } = createHarness(contextFixture({ entry: 'Ghost' }))
+    await session.start()
+    expect(session.getState().file).toBeNull()
+  })
+
+  it('重复 start 拒绝，不建第二个会话', async () => {
+    const { session, created } = createHarness()
+    await session.start()
+    await expect(session.start()).rejects.toThrow('调试会话已在运行')
+    expect(created).toHaveLength(1)
+  })
+
+  it('并发 start 拒绝', async () => {
+    const { session } = createHarness()
+    const first = session.start()
+    await expect(session.start()).rejects.toThrow('正在启动')
+    await first
+  })
+
+  it('无打开工程：reject 且置 error', async () => {
+    const { session } = createHarness(null)
+    await expect(session.start()).rejects.toThrow('无打开的工程')
+    expect(session.getState()).toMatchObject({ active: false, error: '无打开的工程，无法开始调试' })
+  })
+
+  it('转译失败（source=null）：reject 带转译错误', async () => {
+    const { session } = createHarness(contextFixture({ source: null, errors: ['POU "X" 编译失败'] }))
+    await expect(session.start()).rejects.toThrow('POU "X" 编译失败')
+    expect(session.getState()).toMatchObject({ active: false, error: 'POU "X" 编译失败' })
+  })
+
+  it('会话构建失败（源码编译不过）：reject + state.error', async () => {
+    const session = createWebDebugSession({
+      resolveContext: () => contextFixture(),
+      createSession: async () => {
+        throw new WasmSessionError('parse error: line 3', 'rpc')
+      },
+      releaseExclusive: async () => {},
+    })
+    await expect(session.start()).rejects.toThrow('parse error: line 3')
+    expect(session.getState()).toMatchObject({ active: false, error: 'parse error: line 3' })
+  })
+
+  it('debugBegin 失败：销毁会话并 reject', async () => {
+    const fake = createFakeSession()
+    fake.failBegin(new WasmSessionError('no PROGRAM POU found', 'rpc'))
+    const session = createWebDebugSession({
+      resolveContext: () => contextFixture(),
+      createSession: async () => fake.session,
+      releaseExclusive: async () => {},
+    })
+    await expect(session.start()).rejects.toThrow('no PROGRAM POU found')
+    expect(fake.isDestroyed()).toBe(true)
+    expect(session.getState()).toMatchObject({ active: false, error: 'no PROGRAM POU found' })
+  })
+
+  it('前置独占失败：reject 且不建会话', async () => {
+    const session = createWebDebugSession({
+      resolveContext: () => contextFixture(),
+      createSession: async () => {
+        throw new Error('不应到达')
+      },
+      releaseExclusive: async () => {
+        throw new Error('simulator stop failed')
+      },
+    })
+    await expect(session.start()).rejects.toThrow('simulator stop failed')
+    expect(session.getState()).toMatchObject({ active: false, error: 'simulator stop failed' })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 步进
+// ---------------------------------------------------------------------------
+
+describe('步进', () => {
+  it('单步推进：state 取节内坐标（拼接 10 行 → Main 节内 2 行）', async () => {
+    const { session, fake } = createHarness()
+    await session.start()
+    fake.queue({ cycle: 1, line: 10, column: 3, completed: false })
+    const state = await session.step()
+    expect(state).toEqual({ active: true, stopped: true, line: 2, file: 'Main', cycle: 1 })
+  })
+
+  it('步过调 debugStepOver（拼接 6 行 → Helper 节内 2 行）', async () => {
+    const { session, fake } = createHarness()
+    await session.start()
+    fake.queue({ cycle: 2, line: 6, column: 1, completed: false })
+    const state = await session.stepOver()
+    expect(fake.calls).toContain('debugStepOver')
+    expect(state).toMatchObject({ stopped: true, line: 2, file: 'Helper', cycle: 2 })
+  })
+
+  it('步出调 debugStepOut', async () => {
+    const { session, fake } = createHarness()
+    await session.start()
+    fake.queue({ cycle: 3, line: 7, column: 1, completed: false })
+    const state = await session.stepOut()
+    expect(fake.calls).toContain('debugStepOut')
+    expect(state).toMatchObject({ stopped: true, line: 3, file: 'Helper', cycle: 3 })
+  })
+
+  it('继续到 completed：stopped=false，line/file 清空', async () => {
+    const { session, fake } = createHarness()
+    await session.start()
+    fake.queue({ cycle: 4, line: null, column: null, completed: true })
+    const state = await session.resume()
+    expect(fake.calls).toContain('debugContinue')
+    expect(state).toEqual({ active: true, stopped: false, line: null, file: null, cycle: 4 })
+  })
+
+  it('继续停在断点：stopped=true', async () => {
+    const { session, fake } = createHarness()
+    await session.start()
+    fake.queue({ cycle: 5, line: 10, column: 3, completed: false })
+    const state = await session.resume()
+    expect(state).toMatchObject({ stopped: true, line: 2, file: 'Main', cycle: 5 })
+  })
+
+  it('completed 后再步进：自动开始新扫描（无额外守卫）', async () => {
+    const { session, fake } = createHarness()
+    await session.start()
+    fake.queue({ cycle: 6, line: null, column: null, completed: true })
+    await session.resume()
+    fake.queue({ cycle: 7, line: 10, column: 3, completed: false })
+    const state = await session.step()
+    expect(state).toMatchObject({ stopped: true, cycle: 7, file: 'Main' })
+  })
+
+  it('未启动时步进：原样返回当前状态', async () => {
+    const { session } = createHarness()
+    const state = await session.step()
+    expect(state).toMatchObject({ active: false, stopped: false })
+  })
+
+  it('停点行越界：file/line 置 null', async () => {
+    const { session, fake } = createHarness()
+    await session.start()
+    fake.queue({ cycle: 8, line: 999, column: null, completed: false })
+    const state = await session.step()
+    expect(state).toEqual({ active: true, stopped: true, line: null, file: null, cycle: 8 })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 断点同步
+// ---------------------------------------------------------------------------
+
+describe('断点', () => {
+  it('toggle 增/删并返回新状态；同步 = 全清 + 重加（节内 2 行 → 拼接 10 行）', async () => {
+    const { session, fake } = createHarness()
+    await session.start()
+    fake.calls.length = 0
+
+    expect(session.toggleBreakpoint(2, 'Main')).toBe(true)
+    await flush()
+    expect(fake.added).toEqual([10])
+    expect(fake.calls).toEqual(['debugClearBreakpoints', 'debugAddBreakpoint:10'])
+
+    expect(session.toggleBreakpoint(2, 'Main')).toBe(false)
+    await flush()
+    expect(fake.calls.slice(-1)).toEqual(['debugClearBreakpoints'])
+    expect(session.getBreakpoints()).toEqual([])
+  })
+
+  it('跨文件断点只记录不下发（v1）；会话停到该文件时重同步生效', async () => {
+    const { session, fake } = createHarness()
+    await session.start()
+    fake.calls.length = 0
+
+    expect(session.toggleBreakpoint(1, 'Helper')).toBe(true)
+    await flush()
+    expect(fake.added).toEqual([])
+    expect(session.getBreakpoints()).toEqual([{ file: 'Helper', line: 1 }])
+
+    // 停进 Helper（拼接 6 行）→ 文件变化触发重同步，Helper 断点（拼接 5 行）生效。
+    fake.queue({ cycle: 1, line: 6, column: 1, completed: false })
+    await session.step()
+    expect(fake.added).toEqual([5])
+  })
+
+  it('非法入参不入清单', () => {
+    const { session } = createHarness()
+    expect(session.toggleBreakpoint(0, 'Main')).toBe(false)
+    expect(session.toggleBreakpoint(1.5, 'Main')).toBe(false)
+    expect(session.toggleBreakpoint(2, '')).toBe(false)
+    expect(session.getBreakpoints()).toEqual([])
+  })
+
+  it('clearAllBreakpoints：清清单并清会话断点', async () => {
+    const { session, fake } = createHarness()
+    await session.start()
+    session.toggleBreakpoint(2, 'Main')
+    await flush()
+    await session.clearAllBreakpoints()
+    expect(session.getBreakpoints()).toEqual([])
+    expect(fake.calls[fake.calls.length - 1]).toBe('debugClearBreakpoints')
+  })
+
+  it('断点跨 stop/start 保留：start 时重同步', async () => {
+    const { session, fake } = createHarness()
+    session.toggleBreakpoint(2, 'Main')
+    await session.start()
+    expect(fake.added).toEqual([10])
+    await session.stop()
+    await session.start()
+    expect(fake.added).toEqual([10, 10])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 行映射（真实转译器输出）
+// ---------------------------------------------------------------------------
+
+describe('行映射', () => {
+  it('与 resolveProjectContext 的真实输出对齐：POU 体行 → 正确节与节内行号', async () => {
+    const projectData: PLCProjectData = {
+      dataTypes: [],
+      pous: [
+        {
+          name: 'Helper',
+          pouType: 'function-block',
+          interface: {
+            variables: [
+              { name: 'Counter', type: { definition: 'base-type', value: 'INT' }, location: '', documentation: '' },
+            ],
+          },
+          body: { language: 'st', value: 'Counter := Counter + 1;' },
+        },
+        {
+          name: 'Main',
+          pouType: 'program',
+          interface: {
+            variables: [{ name: 'X', type: { definition: 'base-type', value: 'INT' }, location: '', documentation: '' }],
+          },
+          body: { language: 'st', value: 'X := X + 1;' },
+        },
+      ],
+      configurations: {
+        resource: {
+          tasks: [{ name: 'MainTask', triggering: 'Cyclic', interval: 'T#20ms', priority: 1 }],
+          instances: [{ name: 'MainInstance', task: 'MainTask', program: 'Main' }],
+          globalVariables: [],
+        },
+      },
+    }
+    const context = resolveProjectContext(projectData)
+    expect(context.errors).toEqual([])
+    const lines = (context.source ?? '').split('\n')
+    const mainStart = lines.findIndex((line) => line.startsWith('PROGRAM Main')) + 1
+    const helperStart = lines.findIndex((line) => line.startsWith('FUNCTION_BLOCK Helper')) + 1
+    const mainBody = lines.findIndex((line) => line.includes('X := X + 1')) + 1
+    const helperBody = lines.findIndex((line) => line.includes('Counter := Counter + 1')) + 1
+    expect(mainStart).toBeGreaterThan(0)
+    expect(helperStart).toBeGreaterThan(0)
+
+    const fake = createFakeSession()
+    const session = createWebDebugSession({
+      resolveContext: () => context,
+      createSession: async () => fake.session,
+      releaseExclusive: async () => {},
+    })
+    await session.start()
+    expect(session.getState().file).toBe('Main')
+
+    fake.queue({ cycle: 1, line: mainBody, column: 1, completed: false })
+    expect(await session.step()).toMatchObject({ file: 'Main', line: mainBody - mainStart + 1 })
+
+    fake.queue({ cycle: 2, line: helperBody, column: 1, completed: false })
+    expect(await session.step()).toMatchObject({ file: 'Helper', line: helperBody - helperStart + 1 })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 会话死清理
+// ---------------------------------------------------------------------------
+
+describe('会话死', () => {
+  it('步进遇 WasmSessionError：active=false + error，后续调用原样返回', async () => {
+    const { session, fake } = createHarness()
+    await session.start()
+    fake.failNextStep(new WasmSessionError('worker 崩溃', 'rpc'))
+    const state = await session.step()
+    expect(state).toEqual({ active: false, stopped: false, line: null, file: null, cycle: 0, error: 'worker 崩溃' })
+    const again = await session.step()
+    expect(again).toEqual(state)
+  })
+
+  it('resume 遇会话死同样清理', async () => {
+    const { session, fake } = createHarness()
+    await session.start()
+    fake.failNextStep(new WasmSessionError('调用 debug_continue 超时（10000ms），worker 已终止', 'timeout'))
+    const state = await session.resume()
+    expect(state.active).toBe(false)
+    expect(state.error).toContain('超时')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// evaluate / stop / 订阅
+// ---------------------------------------------------------------------------
+
+describe('evaluate', () => {
+  it('成功返回值；失败返回 error；未启动拒绝', async () => {
+    const { session, fake } = createHarness()
+    expect(await session.evaluate('X')).toEqual({ ok: false, error: '调试会话未启动' })
+
+    await session.start()
+    fake.setEvaluate(42)
+    expect(await session.evaluate('X')).toEqual({ ok: true, value: 42 })
+
+    fake.failEvaluate(new Error('未知变量'))
+    expect(await session.evaluate('ZZZ')).toEqual({ ok: false, error: '未知变量' })
+  })
+})
+
+describe('stop', () => {
+  it('销毁会话并复位状态；幂等', async () => {
+    const { session, fake } = createHarness()
+    await session.start()
+    await session.stop()
+    expect(fake.isDestroyed()).toBe(true)
+    expect(session.getState()).toEqual({ active: false, stopped: false, line: null, file: null, cycle: 0 })
+    await session.stop()
+    expect(session.getState().active).toBe(false)
+  })
+})
+
+describe('onStateChange', () => {
+  it('状态变化通知；退订后静默', async () => {
+    const { session } = createHarness()
+    const seen: StatementDebugState[] = []
+    const unsubscribe = session.onStateChange((state) => seen.push(state))
+    await session.start()
+    expect(seen.some((state) => state.active && state.file === 'Main')).toBe(true)
+    unsubscribe()
+    const count = seen.length
+    await session.stop()
+    expect(seen).toHaveLength(count)
+  })
+})
+
+describe('getWebDebugSession', () => {
+  it('单例：多次调用同一实例（缺省依赖惰性接线，构造不触网）', () => {
+    const first = getWebDebugSession()
+    const second = getWebDebugSession()
+    expect(first).toBe(second)
+    expect(first.getState().active).toBe(false)
+  })
+})
