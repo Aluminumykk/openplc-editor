@@ -18,7 +18,7 @@ import { BundleAnalyzerPlugin } from 'webpack-bundle-analyzer'
 import { merge } from 'webpack-merge'
 
 import checkNodeEnv from '../../scripts/check-node-env'
-import { webEntry, webModuleRules, webResolve, webSharedPlugins, webTarget } from './webpack.config.web.base'
+import { webEntry, webExperiments, webModuleRules, webResolve, webSharedPlugins, webTarget } from './webpack.config.web.base'
 import webpackPaths from './webpack.paths'
 
 checkNodeEnv('production')
@@ -29,6 +29,8 @@ const configuration: webpack.Configuration = {
   mode: 'production',
 
   target: webTarget,
+
+  experiments: webExperiments,
 
   entry: {
     web: webEntry,

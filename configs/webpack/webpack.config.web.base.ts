@@ -15,6 +15,7 @@ import webpack from 'webpack'
 import TsconfigPathsPlugins from 'tsconfig-paths-webpack-plugin'
 
 import { getAppInfoDefines } from './webpack.app-info'
+import { WebRbcppWasmPlugin } from './plugins/web-rbcpp-wasm-plugin'
 import { WebStlibsPlugin } from './plugins/web-stlibs-plugin'
 import webpackPaths from './webpack.paths'
 
@@ -73,6 +74,17 @@ export const webModuleRules: webpack.RuleSetRule[] = [
     test: /\.(woff|woff2|eot|ttf|otf)$/i,
     type: 'asset/resource',
   },
+  // rbcpp WASM 会话壳（工位 A 产物）：任何经 `?url` 或裸模块引入的 .wasm
+  // 都按内容 hash 发布为独立资产，绝不内联进 JS。胶水本体由
+  // WebRbcppWasmPlugin 发布到 rbcpp-wasm/（运行时由 Worker 按 manifest 取，
+  // 不参与静态打包——robocpp 产物目录缺失时构建不得失败）。
+  {
+    test: /\.wasm$/,
+    type: 'asset/resource',
+    generator: {
+      filename: 'wasm/[name].[contenthash][ext]',
+    },
+  },
   // Static JS assets — used by the STruC++ LSP worker and the basedpyright
   // worker. Both are pre-built bundles that webpack must NOT re-bundle;
   // importing them with `?url` returns the emitted asset's URL.
@@ -116,6 +128,15 @@ export const webResolve: webpack.ResolveOptions = {
 
 export const webTarget = 'web'
 
+/**
+ * dev/prod 一致的 experiments：asyncWebAssembly 让 webpack 5 能处理
+ * .wasm 模块（当前 web 构建没有静态 wasm 导入，为 rbcpp 运行时与
+ * 未来依赖铺路；与上面的 .wasm asset/resource 规则配套）。
+ */
+export const webExperiments: webpack.Configuration['experiments'] = {
+  asyncWebAssembly: true,
+}
+
 export const webSharedPlugins = [
   new webpack.EnvironmentPlugin({
     NODE_ENV: 'production',
@@ -130,4 +151,5 @@ export const webSharedPlugins = [
     languages: ['python', 'json'],
   }),
   new WebStlibsPlugin(),
+  new WebRbcppWasmPlugin(),
 ]

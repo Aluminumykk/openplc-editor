@@ -13,7 +13,7 @@ import { join } from 'path'
 import webpack from 'webpack'
 import { merge } from 'webpack-merge'
 
-import { webEntry, webModuleRules, webResolve, webSharedPlugins, webTarget } from './webpack.config.web.base'
+import { webEntry, webExperiments, webModuleRules, webResolve, webSharedPlugins, webTarget } from './webpack.config.web.base'
 import webpackPaths from './webpack.paths'
 
 const port = Number(process.env.WEB_PORT || 1314)
@@ -24,6 +24,8 @@ const configuration: webpack.Configuration = {
   mode: 'development',
 
   target: webTarget,
+
+  experiments: webExperiments,
 
   entry: {
     // dev-server 而非 only-dev-server：模块无人 accept 时回退整页刷新，
