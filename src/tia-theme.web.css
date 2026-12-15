@@ -1,0 +1,19 @@
+/**
+ * TIA Portal 风格皮肤（仅 web 构建引入）。
+ *
+ * 机制：上游界面色全走 CSS 变量 --primary-*（globals.css :root 定义、tailwind
+ * brand 色与标题栏引用），这里在同等优先级于 :root 覆盖变量，即完成全局换色，
+ * 零组件改动、零共享面 diff。参考西门子 TIA Portal V16+ 的签名配色：
+ * 深藏青（petrol navy）骨架 + 浅灰工作区 + 白色内容区。
+ *
+ * 注意：此文件必须在 tailwind/globals 之后引入（App.web.tsx 里 import 顺序保证）。
+ */
+
+:root {
+  /* TIA 藏青主色板（替代 OpenPLC 默认的 #011e4b 近黑蓝） */
+  --primary-dark: #00283f; /* 标题栏/面包屑/侧栏条 TIA petrol navy */
+  --primary-medium-dark: #00476e;
+  --primary-medium: #00669d;
+  --primary-default: #0088cc; /* 强调色：按钮/链接/活动指示 */
+  --primary-light: #b4d0fe; /* 高亮底（保持上游值，浅色背景上已适用） */
+}

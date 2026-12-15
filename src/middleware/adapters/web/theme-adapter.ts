@@ -25,8 +25,10 @@ function applyThemeToDOM(theme: ThemeVariant): void {
 }
 
 export function createWebThemeAdapter(): ThemePort {
+  // TIA 皮肤基于浅色：无显式偏好时默认 light（不再跟随系统深色）。
+  // 用户在 Display 菜单的显式选择仍优先（localStorage 持久）。
   let explicitPreference: ThemeVariant | null = readExplicitPreference()
-  let currentTheme: ThemeVariant = explicitPreference ?? getSystemThemePreference()
+  let currentTheme: ThemeVariant = explicitPreference ?? 'light'
   const listeners = new Set<(theme: ThemeVariant) => void>()
 
   applyThemeToDOM(currentTheme)

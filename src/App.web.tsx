@@ -1,6 +1,8 @@
 import '@xyflow/react/dist/style.css'
 import 'tailwindcss/tailwind.css'
 import './backend/shared/styles/globals.css'
+// TIA Portal 风格皮肤：覆盖 --primary-* 调色板（须在 globals 之后引入）
+import './tia-theme.web.css'
 // Monaco language + theme registrations — same side-effect boot import as the
 // desktop App.tsx; every Monaco editor in the app sees the OpenPLC themes.
 import './frontend/components/_features/[workspace]/editor/monaco/configs'
