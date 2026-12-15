@@ -1,51 +1,257 @@
 /**
- * Web SimulatorPort stub — 桌面模拟器是主进程 Python 运行时，浏览器没有。
- * 仿真能力由 UE 内嵌模式下的 rbcpp 会话承担（后续接 JS 桥）。
+ * Web SimulatorPort — rbcpp WASM 会话仿真实装（工位 C 改线）。
+ *
+ * 桌面仿真是主进程里的 Python/wasm 运行时 + 虚拟串口；web 独立模式没有
+ * 那些，但 rbcpp 的会话壳就是"程序在浏览器里跑"本身：
+ *
+ *   - loadFirmware(firmware)：firmware 即全量 ST 文本（上游把编译产出的
+ *     programSt 传进来）。建会话（入口/扫描周期从当前打开工程推）、拉快照
+ *     建变量索引表、起扫描循环（周期 = 任务 interval，缺省 20ms）。
+ *   - 监视/强置：getDebugVariablesList/setDebugVariable 按索引表走会话——
+ *     读 = 循环缓存的最新值编码成 hex（与桌面 debugger-adapter 的编码
+ *     同构）；写 = 解码回 IEC 字面量后 session.write/force（force 排队、
+ *     下一周期生效，由循环自然兑现）。
+ *   - step 出错 = 程序崩溃：推 stderr 日志、停循环、触发 onStopped。
+ *   - getDebugMd5Hash：FNV-1a（非加密）指纹，校验"监视的是这份源"。
+ *   - preparePython：no-op（浏览器没有 Python 块运行时）。
  */
 
 import type { SimulatorPort } from '../../shared/ports/simulator-port'
+import type { SimulatorDebugResult, Unsubscribe } from '../../shared/ports/types'
+import {
+  decodeValueBufferToText,
+  normalizeStepValue,
+  parseDeclaredTypes,
+  VariableTable,
+} from './debug-variable-table'
 import { t } from './i18n-web'
+import type { ScanLoop } from './session-scan-loop'
+import { createScanLoop, DEFAULT_SCAN_PERIOD_MS } from './session-scan-loop'
+import { fnv1aHex } from './stable-hash'
+import type { CreateWasmSessionOptions, WasmSession } from './wasm'
+import { createWasmSession } from './wasm'
 
-const NOT_AVAILABLE = () => t('simulator.notAvailable')
+/** 测试注入口。 */
+export interface WebSimulatorAdapterDeps {
+  createSession?: (options: CreateWasmSessionOptions) => Promise<WasmSession>
+  /** 当前打开工程的入口程序与扫描周期；无工程/无任务时对应字段为 null。 */
+  getProjectContext?: () => { entry: string | null; cycleTimeMs: number | null } | null
+}
 
-export function createWebSimulatorAdapter(): SimulatorPort {
+function hexOf(bytes: number[]): string {
+  return bytes.map((byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+function hexToBytes(valueHex: string): number[] {
+  const clean = valueHex.replace(/\s+/g, '')
+  const bytes: number[] = []
+  for (let i = 0; i + 1 < clean.length; i += 2) {
+    bytes.push(Number.parseInt(clean.slice(i, i + 2), 16))
+  }
+  return bytes
+}
+
+export function createWebSimulatorAdapter(deps: WebSimulatorAdapterDeps = {}): SimulatorPort {
+  const createSession = deps.createSession ?? createWasmSession
+
+  let session: WasmSession | null = null
+  let running = false
+  let loadedSource: string | null = null
+  let table: VariableTable | null = null
+  let latestValues = new Map<string, string>()
+  let cycle = 0
+  let loop: ScanLoop | null = null
+
+  const logListeners = new Set<(line: string, stream: 'stdout' | 'stderr') => void>()
+  const stopListeners = new Set<() => void>()
+
+  // 闭包判定而非 `this.isRunning()`：端口方法可能被解构后调用。
+  const isRunningNow = (): boolean => running && session !== null
+
+  const emitLog = (line: string, stream: 'stdout' | 'stderr'): void => {
+    for (const listener of logListeners) listener(line, stream)
+  }
+
+  const die = (error: Error): void => {
+    // 程序崩溃语义：推 stderr、停循环、销毁会话、广播停止。
+    emitLog(error.message, 'stderr')
+    loop?.stop()
+    loop = null
+    running = false
+    const dead = session
+    session = null
+    table = null
+    latestValues = new Map()
+    void dead?.destroy().catch(() => undefined)
+    for (const listener of stopListeners) listener()
+  }
+
+  async function ensureTable(): Promise<VariableTable | null> {
+    if (!session || loadedSource === null) {
+      return null
+    }
+    if (table) {
+      return table
+    }
+    try {
+      const snapshot = await session.snapshot()
+      const built = new VariableTable(parseDeclaredTypes(loadedSource))
+      built.sync(new Map(Object.entries(snapshot)))
+      table = built
+      latestValues = new Map(Object.entries(snapshot))
+      return table
+    } catch {
+      return null
+    }
+  }
+
   return {
-    async loadFirmware() {
-      return { success: false, error: NOT_AVAILABLE() }
+    async loadFirmware(firmware: string): Promise<{ success: boolean; error?: string }> {
+      if (!firmware || firmware.trim().length === 0) {
+        return { success: false, error: t('simulator.emptySource') }
+      }
+      // 已有会话：先干净地停下（桌面语义：一次只跑一个固件）。
+      if (session) {
+        loop?.stop()
+        const previous = session
+        session = null
+        await previous.destroy().catch(() => undefined)
+      }
+
+      const context = deps.getProjectContext?.() ?? null
+      const cycleMs = context?.cycleTimeMs ?? DEFAULT_SCAN_PERIOD_MS
+      try {
+        const created = await createSession({
+          source: firmware,
+          entry: context?.entry ?? null,
+          cycleTimeMs: cycleMs,
+        })
+        session = created
+        loadedSource = firmware
+        cycle = 0
+        await ensureTable()
+      } catch (error) {
+        session = null
+        loadedSource = null
+        return { success: false, error: error instanceof Error ? error.message : String(error) }
+      }
+
+      const active = session
+      loop = createScanLoop({
+        periodMs: cycleMs,
+        step: () => active.step(),
+        onResult: (result) => {
+          cycle = result.cycle
+          latestValues = new Map(result.variables.map((variable) => [variable.name, normalizeStepValue(variable.value)]))
+          if (table) {
+            table.sync(latestValues)
+          }
+        },
+        onError: (error) => {
+          die(error)
+        },
+      })
+      running = true
+      loop.start()
+      return { success: true }
     },
 
-    async preparePython() {},
-
-    onLog() {
-      return () => {}
+    async preparePython(): Promise<void> {
+      // 浏览器没有 Python 块运行时——保持 no-op，调用方无感。
     },
 
-    async stop() {
+    onLog(callback: (line: string, stream: 'stdout' | 'stderr') => void): Unsubscribe {
+      logListeners.add(callback)
+      return () => logListeners.delete(callback)
+    },
+
+    async stop(): Promise<{ success: boolean }> {
+      loop?.stop()
+      loop = null
+      const current = session
+      session = null
+      running = false
+      table = null
+      latestValues = new Map()
+      await current?.destroy().catch(() => undefined)
+      for (const listener of stopListeners) listener()
       return { success: true }
     },
 
     isRunning(): boolean {
-      return false
+      return isRunningNow()
     },
 
-    onStopped() {
-      return () => {}
+    onStopped(callback: () => void): Unsubscribe {
+      stopListeners.add(callback)
+      return () => stopListeners.delete(callback)
     },
 
-    async connectDebugger() {},
-
-    disconnectDebugger(): void {},
-
-    async getDebugMd5Hash() {
-      return ''
+    async connectDebugger(): Promise<void> {
+      // 预建索引表（快照 → name→index），让随后的批量读零等待。
+      await ensureTable()
     },
 
-    async getDebugVariablesList() {
-      return { success: false, error: NOT_AVAILABLE() }
+    disconnectDebugger(): void {
+      // 会话照跑（桌面语义：断开调试不动仿真器）；索引表留着供再次连接。
     },
 
-    async setDebugVariable() {
-      return { success: false, error: NOT_AVAILABLE() }
+    getDebugMd5Hash(): Promise<string> {
+      if (loadedSource === null) {
+        return Promise.reject(new Error(t('simulator.notRunning')))
+      }
+      // 非加密稳定指纹：校验"调试器看到的程序 == 正在跑的这份源"。
+      return Promise.resolve(fnv1aHex(loadedSource))
+    },
+
+    async getDebugVariablesList(indexes: number[]): Promise<SimulatorDebugResult> {
+      if (!isRunningNow()) {
+        return { success: false, error: t('simulator.notRunning') }
+      }
+      const activeTable = (await ensureTable()) ?? table
+      if (!activeTable) {
+        return { success: false, error: t('simulator.notRunning') }
+      }
+      // 循环停着（理论上 isRunning 已挡）或首帧前：值缓存可能为空，编码为空字节。
+      const { bytes, processed } = activeTable.encode(indexes)
+      return {
+        success: true,
+        tick: cycle,
+        lastIndex: processed > 0 ? processed - 1 : undefined,
+        data: hexOf(bytes),
+      }
+    },
+
+    async setDebugVariable(
+      index: number,
+      force: boolean,
+      valueHex?: string,
+    ): Promise<{ success: boolean; error?: string }> {
+      if (!isRunningNow() || !session) {
+        return { success: false, error: t('simulator.notRunning') }
+      }
+      const activeTable = (await ensureTable()) ?? table
+      const entry = activeTable?.entryAt(index)
+      if (!activeTable || !entry) {
+        return { success: false, error: t('simulator.unknownVariable', { index }) }
+      }
+      if (valueHex === undefined) {
+        // 无值 = 解除强置（桌面 setDebugVariable(index, false) 语义）；
+        // rbcpp 事实源没有解除接口，明确报错而不是静默成功。
+        return { success: false, error: t('debugger.releaseUnsupported') }
+      }
+      const text = decodeValueBufferToText(entry.type, new Uint8Array(hexToBytes(valueHex)))
+      if (text === null) {
+        return { success: false, error: t('simulator.valueDecodeFailed', { index, type: entry.type }) }
+      }
+      try {
+        // force=true：排队、下一周期开始应用——扫描循环的下一 tick 兑现；
+        // force=false：普通写。
+        await (force ? session.force(entry.name, text) : session.write(entry.name, text))
+        return { success: true }
+      } catch (error) {
+        return { success: false, error: error instanceof Error ? error.message : String(error) }
+      }
     },
   }
 }

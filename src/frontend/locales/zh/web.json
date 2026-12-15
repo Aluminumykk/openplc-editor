@@ -1,15 +1,26 @@
 {
   "debugger": {
-    "notConnected": "调试与监视仅在 UE 内嵌编辑器中可用。"
+    "notConnected": "调试与监视仅在 UE 内嵌编辑器中可用。",
+    "projectUnavailable": "没有可仿真的打开项目，请先打开一个工程。",
+    "releaseUnsupported": "浏览器运行时（rbcpp）不支持解除强置。",
+    "unknownVariable": "未知的调试变量索引：{{index}}",
+    "valueDecodeFailed": "无法为变量 {{index}}（{{type}}）解码值。",
+    "metaNote": "web 调试会话自持变量索引表（由 rbcpp 会话快照建立），不存在 debug-map.json。"
   },
   "compiler": {
-    "notAvailable": "编译在 UE 宿主的运行时（rbcpp）中进行，浏览器构建不包含编译器。"
+    "notAvailable": "编译在 UE 宿主的运行时（rbcpp）中进行，浏览器构建不包含编译器。",
+    "checkPassed": "rbcpp 检查通过——程序 ST 已就绪",
+    "transpileFailed": "工程转译失败"
   },
   "device": {
     "notSupported": "浏览器构建不支持直连设备。"
   },
   "simulator": {
-    "notAvailable": "独立浏览器构建中不含仿真器。"
+    "notAvailable": "独立浏览器构建中不含仿真器。",
+    "emptySource": "固件源文本为空，没有可仿真的程序。",
+    "notRunning": "仿真器未在运行。",
+    "unknownVariable": "未知的调试变量索引：{{index}}",
+    "valueDecodeFailed": "无法为变量 {{index}}（{{type}}）解码值。"
   },
   "runtime": {
     "notAvailable": "独立浏览器构建中不含目标运行时。"

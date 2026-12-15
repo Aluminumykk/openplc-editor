@@ -17,6 +17,7 @@ import { createWebDeviceAdapter } from './device-adapter'
 import { createWebLibraryAdapter } from './library-adapter'
 import { createWebNavigationAdapter } from './navigation-adapter'
 import { createWebOrchestratorAdapter } from './orchestrator-adapter'
+import { deriveEntryAndCycle, resolveProjectContext } from './plc-project-context'
 import { createWebProjectAdapter } from './project-adapter'
 import { createWebRuntimeAdapter } from './runtime-adapter'
 import { createWebSimulatorAdapter } from './simulator-adapter'
@@ -28,11 +29,25 @@ import { STATIC_WEB_CAPABILITIES } from './web-capabilities'
 import { createWebWindowAdapter } from './window-adapter'
 
 export function createWebPorts(store: OpenPLCStore): PlatformPorts {
+  // 仿真/调试会话的工程侧输入都来自当前打开的项目：
+  //   - 仿真器的源文本由 loadFirmware 传入，这里只补入口/扫描周期；
+  //   - 调试器自己拼全量 ST（转译），入口/周期一并给出。
+  const currentProjectData = () => store.getState().project?.data ?? null
   return {
     compiler: createWebCompilerAdapter(),
     runtime: createWebRuntimeAdapter(),
-    debugger: createWebDebuggerAdapter(),
-    simulator: createWebSimulatorAdapter(),
+    debugger: createWebDebuggerAdapter({
+      resolveContext: () => {
+        const data = currentProjectData()
+        return data ? resolveProjectContext(data) : null
+      },
+    }),
+    simulator: createWebSimulatorAdapter({
+      getProjectContext: () => {
+        const data = currentProjectData()
+        return data ? deriveEntryAndCycle(data) : null
+      },
+    }),
     project: createWebProjectAdapter(store),
     device: createWebDeviceAdapter(),
     orchestrator: createWebOrchestratorAdapter(),

@@ -1,15 +1,26 @@
 {
   "debugger": {
-    "notConnected": "Debugging and monitoring are only available inside the UE-embedded editor."
+    "notConnected": "Debugging and monitoring are only available inside the UE-embedded editor.",
+    "projectUnavailable": "No open project to simulate — open a project first.",
+    "releaseUnsupported": "Releasing a force is not supported by the browser runtime (rbcpp).",
+    "unknownVariable": "Unknown debug variable index: {{index}}",
+    "valueDecodeFailed": "Cannot decode the value for variable {{index}} ({{type}}).",
+    "metaNote": "The web debug session keeps its own variable index table (built from the rbcpp session snapshot); there is no debug-map.json."
   },
   "compiler": {
-    "notAvailable": "Compilation runs in the UE-hosted runtime (rbcpp), not in the browser build."
+    "notAvailable": "Compilation runs in the UE-hosted runtime (rbcpp), not in the browser build.",
+    "checkPassed": "rbcpp check passed — program ST is ready",
+    "transpileFailed": "Project transpile failed"
   },
   "device": {
     "notSupported": "Direct device connections are not available in the browser build."
   },
   "simulator": {
-    "notAvailable": "The simulator is not available in the standalone browser build."
+    "notAvailable": "The simulator is not available in the standalone browser build.",
+    "emptySource": "The firmware source is empty — there is nothing to simulate.",
+    "notRunning": "The simulator is not running.",
+    "unknownVariable": "Unknown debug variable index: {{index}}",
+    "valueDecodeFailed": "Cannot decode the value for variable {{index}} ({{type}})."
   },
   "runtime": {
     "notAvailable": "Runtime devices are not available in the standalone browser build."

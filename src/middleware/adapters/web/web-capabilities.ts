@@ -22,7 +22,9 @@ export const STATIC_WEB_CAPABILITIES: PlatformCapabilities = {
   hasOrchestratorDevices: false,
   hasLocalVplcTargets: false,
   hasWebRTC: false,
-  hasInProcessSimulator: false,
+  // rbcpp WASM 会话壳落地：仿真/调试在浏览器内自持（工位 C 改线，
+  // simulator-adapter/debugger-adapter 消费 ./wasm 会话）。
+  hasInProcessSimulator: true,
   // 置 true 走常规开始界面（新建/最近项目）；存储在 IndexedDB / 目录句柄里。
   hasLocalFilesystem: true,
   hasProjectExport: true,

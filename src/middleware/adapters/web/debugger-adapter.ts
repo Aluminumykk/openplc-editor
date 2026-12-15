@@ -1,60 +1,258 @@
 /**
- * Web DebuggerPort — 独立浏览器模式下不可用（没有 PLC 可连）。
+ * Web DebuggerPort — 独立浏览器模式实装（工位 C 改线）。
  *
- * UE 内嵌模式下本 adapter 将改走 `window.ue` JS 桥：批量读变量、
- * 写/强置、RUN/STOP 都由 UE 侧的 rbcpp 会话供给（见
- * `../../shared/ports/debugger-port.ts` 的端口头注释——官方 web 版
- * 也是同一接口换传输）。桥协议落地前，先给出明确错误。
+ * 没有 PLC 可连，但 rbcpp 会话就是"目标"：connect() 从当前打开工程拼出
+ * 全量 ST、建会话、按 snapshot 建变量索引表，然后**适配层自持扫描循环**
+ * （周期 = 任务 interval，缺省 20ms）——桌面侧由固件执行线程干的事，这里
+ * 由 setInterval 代劳；UI 轮询（useDebugPolling → getVariablesList）读的是
+ * 循环缓存的最新值，编码成桌面 debugger 线路同构的定长字节流。
+ *
+ * RUN/STOP：connect 后默认 RUNNING（循环在跑）；setPlcState('STOPPED')
+ * 停循环（会话与缓存值保留，写入/强置仍可用）；'RUNNING' 重起循环。
+ *
+ * 会话死（超时/崩溃/主动 disconnect 后的残留调用）：循环停、置断连、
+ * 广播 onDisconnected；此后 getVariablesList 带 needsReconnect=true，
+ * UI 据此重连（重连 = 再走一次 connect，全新会话）。
+ *
+ * MD5 系：桌面校验编译产物的 MD5；web 独立模式以全量 ST 文本为校验对象，
+ * FNV-1a（非加密）稳定指纹。readDebugFile 没有 .dbg 文件可读，返回会话
+ * 上下文的元信息 JSON（格式标记 uplc-web-debug-meta）——索引空间由本
+ * 适配层自持，不走 debug-map.json。
  */
 
+import { PlcRuntimeState } from '@root/backend/shared/simulator/types'
+
+import type { PlcControlResult } from '../../../backend/shared/debug/types'
 import type { DebuggerPort } from '../../shared/ports/debugger-port'
+import type { DebugSetResult, DebugVariableResult, Md5VerifyResult, Unsubscribe } from '../../shared/ports/types'
+import {
+  decodeValueBufferToText,
+  normalizeStepValue,
+  parseDeclaredTypes,
+  VariableTable,
+} from './debug-variable-table'
 import { t } from './i18n-web'
+import type { ProjectSessionContext } from './plc-project-context'
+import type { ScanLoop } from './session-scan-loop'
+import { createScanLoop, DEFAULT_SCAN_PERIOD_MS } from './session-scan-loop'
+import { fnv1aHex } from './stable-hash'
+import type { CreateWasmSessionOptions, WasmSession } from './wasm'
+import { createWasmSession } from './wasm'
 
-const NOT_CONNECTED = () => t('debugger.notConnected')
+/** 测试注入口。 */
+export interface WebDebuggerAdapterDeps {
+  createSession?: (options: CreateWasmSessionOptions) => Promise<WasmSession>
+  /** 当前打开工程 → 会话上下文；返回 null 或 source=null 即不可用。 */
+  resolveContext?: () => ProjectSessionContext | null
+}
 
-export function createWebDebuggerAdapter(): DebuggerPort {
-  const disconnectedListeners = new Set<() => void>()
+export function createWebDebuggerAdapter(deps: WebDebuggerAdapterDeps = {}): DebuggerPort {
+  const createSession = deps.createSession ?? createWasmSession
+
+  let session: WasmSession | null = null
+  let table: VariableTable | null = null
+  let cycle = 0
+  let connected = false
+  let loop: ScanLoop | null = null
+  /** 本会话的扫描周期（connect 时定下；RUN/STOP 重起循环沿用）。 */
+  let scanPeriodMs = DEFAULT_SCAN_PERIOD_MS
+  /** readDebugFile 缓存的上下文：connect() 优先消费，避免二次转译。 */
+  let pendingContext: ProjectSessionContext | null = null
+
+  const disconnectListeners = new Set<() => void>()
+
+  const isDeadNow = (): boolean => !connected || session === null
+
+  /** 会话死：停循环、清状态、广播断连（UI 据此重连）。 */
+  const die = (): void => {
+    loop?.stop()
+    loop = null
+    const dead = session
+    session = null
+    table = null
+    connected = false
+    void dead?.destroy().catch(() => undefined)
+    for (const listener of disconnectListeners) listener()
+  }
+
+  const startLoopIfRunning = (): void => {
+    const active = session
+    if (!active) {
+      return
+    }
+    if (!loop) {
+      loop = createScanLoop({
+        periodMs: scanPeriodMs,
+        step: () => active.step(),
+        onResult: (result) => {
+          cycle = result.cycle
+          if (table) {
+            // tick 变化检测：变量集变了就整表重建（索引重排）。
+            table.sync(new Map(result.variables.map((variable) => [variable.name, normalizeStepValue(variable.value)])))
+          }
+        },
+        onError: () => {
+          die()
+        },
+      })
+    }
+    loop.start()
+  }
 
   return {
-    async connect() {
-      return { success: false, error: NOT_CONNECTED() }
-    },
+    async connect(): Promise<{ success: boolean; error?: string }> {
+      if (session) {
+        // 已有会话：先干净地断掉（重连语义 = 全新会话）。
+        loop?.stop()
+        const previous = session
+        session = null
+        await previous.destroy().catch(() => undefined)
+      }
 
-    async disconnect() {
-      for (const listener of disconnectedListeners) listener()
+      const context = pendingContext ?? deps.resolveContext?.() ?? null
+      pendingContext = null
+      if (!context || context.source === null) {
+        const error = context?.errors?.join('; ') || t('debugger.projectUnavailable')
+        return { success: false, error }
+      }
+
+      const cycleMs = context.cycleTimeMs ?? DEFAULT_SCAN_PERIOD_MS
+      try {
+        const created = await createSession({
+          source: context.source,
+          entry: context.entry,
+          cycleTimeMs: cycleMs,
+        })
+        session = created
+        cycle = 0
+        scanPeriodMs = cycleMs
+        const built = new VariableTable(parseDeclaredTypes(context.source))
+        const snapshot = await created.snapshot()
+        built.sync(new Map(Object.entries(snapshot)))
+        table = built
+      } catch (error) {
+        session = null
+        table = null
+        return { success: false, error: error instanceof Error ? error.message : String(error) }
+      }
+
+      connected = true
+      startLoopIfRunning()
       return { success: true }
     },
 
-    async getVariablesList() {
-      return { success: false, error: NOT_CONNECTED(), needsReconnect: true }
+    async disconnect(): Promise<{ success: boolean }> {
+      loop?.stop()
+      loop = null
+      const current = session
+      session = null
+      table = null
+      connected = false
+      await current?.destroy().catch(() => undefined)
+      for (const listener of disconnectListeners) listener()
+      return { success: true }
     },
 
-    async setVariable() {
-      return { success: false, error: NOT_CONNECTED() }
+    // 编码是纯本地计算（值来自循环缓存），同步算完按端口契约回 Promise。
+    getVariablesList(indexes: number[]): Promise<DebugVariableResult> {
+      if (isDeadNow() || !table) {
+        return Promise.resolve({ success: false, error: t('debugger.notConnected'), needsReconnect: true })
+      }
+      const { bytes, processed } = table.encode(indexes)
+      return Promise.resolve({
+        success: true,
+        tick: cycle,
+        lastIndex: processed > 0 ? processed - 1 : undefined,
+        data: bytes,
+      })
     },
 
-    async verifyMd5() {
-      return { success: false, error: NOT_CONNECTED() }
+    async setVariable(index: number, force: boolean, valueBuffer?: Uint8Array): Promise<DebugSetResult> {
+      if (isDeadNow() || !session || !table) {
+        return { success: false, error: t('debugger.notConnected') }
+      }
+      const entry = table.entryAt(index)
+      if (!entry) {
+        return { success: false, error: t('debugger.unknownVariable', { index }) }
+      }
+      if (!valueBuffer) {
+        // 无值缓冲 = 解除强置（桌面 setVariable(index, false) 语义）；
+        // rbcpp 事实源没有解除接口，明确报错而不是静默成功。
+        return { success: false, error: t('debugger.releaseUnsupported') }
+      }
+      const text = decodeValueBufferToText(entry.type, valueBuffer)
+      if (text === null) {
+        return { success: false, error: t('debugger.valueDecodeFailed', { index, type: entry.type }) }
+      }
+      try {
+        // force=true：排队强置、下一周期生效（RUNNING 循环的下一 tick 兑现）；
+        // force=false：普通写，两个周期之间生效。
+        await (force ? session.force(entry.name, text) : session.write(entry.name, text))
+        return { success: true }
+      } catch (error) {
+        return { success: false, error: error instanceof Error ? error.message : String(error) }
+      }
     },
 
-    async readProgramMd5() {
-      return { success: false, error: NOT_CONNECTED() }
+    verifyMd5(expectedMd5: string): Promise<Md5VerifyResult> {
+      const context = deps.resolveContext?.() ?? null
+      if (!context || context.source === null) {
+        return Promise.resolve({ success: false, error: context?.errors?.join('; ') || t('debugger.projectUnavailable') })
+      }
+      const targetMd5 = fnv1aHex(context.source)
+      return Promise.resolve({ success: true, match: targetMd5 === expectedMd5, targetMd5 })
     },
 
-    async readDebugFile() {
-      return { success: false, error: NOT_CONNECTED() }
+    readProgramMd5(_projectPath: string, _boardTarget: string): Promise<{ success: boolean; md5?: string; error?: string }> {
+      const context = deps.resolveContext?.() ?? null
+      if (!context || context.source === null) {
+        return Promise.resolve({ success: false, error: context?.errors?.join('; ') || t('debugger.projectUnavailable') })
+      }
+      return Promise.resolve({ success: true, md5: fnv1aHex(context.source) })
     },
 
-    onDisconnected(callback: () => void) {
-      disconnectedListeners.add(callback)
-      return () => disconnectedListeners.delete(callback)
+    readDebugFile(
+      _projectPath: string,
+      _boardTarget: string,
+    ): Promise<{ success: boolean; content?: string; error?: string }> {
+      // 没有 .dbg/debug-map.json：返回会话上下文的元信息，并缓存给 connect()
+      // 消费（桌面 useDebugSession 的调用序是 readDebugFile → connect）。
+      const context = deps.resolveContext?.() ?? null
+      if (!context || context.source === null) {
+        return Promise.resolve({ success: false, error: context?.errors?.join('; ') || t('debugger.projectUnavailable') })
+      }
+      pendingContext = context
+      const meta = {
+        format: 'uplc-web-debug-meta',
+        version: 1,
+        entry: context.entry,
+        cycleTimeMs: context.cycleTimeMs,
+        sourceHash: fnv1aHex(context.source),
+        note: t('debugger.metaNote'),
+      }
+      return Promise.resolve({ success: true, content: JSON.stringify(meta, null, 2) })
     },
 
-    async setPlcState() {
-      return { success: false, error: NOT_CONNECTED(), unsupported: true }
+    onDisconnected(callback: () => void): Unsubscribe {
+      disconnectListeners.add(callback)
+      return () => disconnectListeners.delete(callback)
     },
+
+    setPlcState(state: 'RUNNING' | 'STOPPED'): Promise<PlcControlResult> {
+      if (isDeadNow()) {
+        return Promise.resolve({ success: false, error: t('debugger.notConnected') })
+      }
+      if (state === 'RUNNING') {
+        startLoopIfRunning()
+        return Promise.resolve({ success: true, state: PlcRuntimeState.RUNNING })
+      }
+      // STOPPED：停循环但保留会话与缓存值（写入/强置仍可用，桌面语义）。
+      loop?.stop()
+      return Promise.resolve({ success: true, state: PlcRuntimeState.STOPPED })
+    },
+
     isConnected(): boolean {
-      return false
+      return !isDeadNow()
     },
   }
 }
