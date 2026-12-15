@@ -6,6 +6,7 @@ import './tia-theme.web.css'
 // Monaco language + theme registrations — same side-effect boot import as the
 // desktop App.tsx; every Monaco editor in the app sees the OpenPLC themes.
 import './frontend/components/_features/[workspace]/editor/monaco/configs'
+import './middleware/adapters/web/uplc-bridge/install'
 
 import pyrightWorkerUrl from 'browser-basedpyright/dist/pyright.worker.js?url'
 import { useEffect, useState } from 'react'

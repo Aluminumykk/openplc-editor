@@ -155,6 +155,7 @@ export function createWebDebuggerAdapter(deps: WebDebuggerAdapterDeps = {}): Deb
     loop.start()
   }
 
+  activeSnapshot = () => (session ? session.snapshot() : Promise.resolve(null))
   return {
     async connect(): Promise<{ success: boolean; error?: string }> {
       if (session) {
@@ -310,3 +311,7 @@ export function createWebDebuggerAdapter(deps: WebDebuggerAdapterDeps = {}): Deb
     },
   }
 }
+// AI 桥（uplc-bridge）只读出口：最近一个适配器实例的活会话快照（名→值文本）。
+let activeSnapshot: (() => Promise<Record<string, string> | null>) | null = null
+export const getActiveSessionSnapshot = (): Promise<Record<string, string> | null> =>
+  activeSnapshot ? activeSnapshot() : Promise.resolve(null)
