@@ -2,7 +2,7 @@ import * as MenuPrimitive from '@radix-ui/react-menubar'
 import { useEffect, useState } from 'react'
 
 import { useCapabilities, useTheme, useWindow } from '../../../../../middleware/shared/providers'
-import { i18n } from '../../../../locales/i18n'
+import { getLanguage, i18n, setLanguage, type SupportedLanguage } from '../../../../locales/i18n'
 import { DIAGNOSTICS_TAB_NAME, openDiagnosticsTab } from '../../../../services/io-diagnostics/open-tab'
 import { requestAppRefresh } from '../../../../services/refresh-app'
 import { useOpenPLCStore, useOpenPLCStoreApi } from '../../../../store'
@@ -18,6 +18,7 @@ type ThemeChoice = 'light' | 'dark' | 'nineties'
 // Cycle order for the Display ▸ Theme menu: Light → Dark → 90's → Light.
 const THEME_ORDER: readonly ThemeChoice[] = ['light', 'dark', 'nineties']
 const THEME_LABEL: Record<ThemeChoice, string> = { light: 'light', dark: 'dark', nineties: "90's" }
+const LANGUAGE_LABEL: Record<SupportedLanguage, string> = { en: 'English', zh: '中文' }
 
 export const DisplayMenu = () => {
   const {
@@ -42,6 +43,21 @@ export const DisplayMenu = () => {
   useEffect(() => {
     setSystemConfigs({ shouldUseDarkMode: theme === 'dark' })
   }, [theme, setSystemConfigs])
+
+  // 语言切换：每次点击切到另一种语言（下次切换目标显示在快捷键位，与主题一致）；
+  // setLanguage 写 localStorage 并 changeLanguage，App.web 以当前语言为 key 重挂载界面。
+  const [language, setLanguageState] = useState<SupportedLanguage>(() => getLanguage())
+  useEffect(() => {
+    const onChange = () => setLanguageState(getLanguage())
+    i18n.on('languageChanged', onChange)
+    return () => {
+      i18n.off('languageChanged', onChange)
+    }
+  }, [])
+  const nextLanguage: SupportedLanguage = language === 'zh' ? 'en' : 'zh'
+  const cycleLanguage = () => {
+    setLanguage(nextLanguage)
+  }
 
   const cycleTheme = () => {
     const newTheme = THEME_ORDER[(THEME_ORDER.indexOf(theme) + 1) % THEME_ORDER.length] ?? 'light'
@@ -111,6 +127,12 @@ export const DisplayMenu = () => {
               <span className={ACCELERATOR}>
                 {THEME_LABEL[THEME_ORDER[(THEME_ORDER.indexOf(theme) + 1) % THEME_ORDER.length] ?? 'light']}
               </span>
+            </MenuPrimitive.Item>
+          </div>
+          <div onClick={cycleLanguage}>
+            <MenuPrimitive.Item className={ITEM}>
+              <span>{i18n.t('menu:display.submenu.language')}</span>
+              <span className={ACCELERATOR}>{LANGUAGE_LABEL[nextLanguage]}</span>
             </MenuPrimitive.Item>
           </div>
           {capabilities.isDevMode && (

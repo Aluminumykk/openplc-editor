@@ -69,7 +69,8 @@
       "fullScreen": "全屏",
       "resetPerspective": "重置视角",
       "sortAlpha": "按字母排序",
-      "theme": "切换主题"
+      "theme": "切换主题",
+      "language": "语言"
     }
   },
   "help": {

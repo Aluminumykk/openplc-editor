@@ -6,10 +6,12 @@ import './backend/shared/styles/globals.css'
 import './frontend/components/_features/[workspace]/editor/monaco/configs'
 
 import pyrightWorkerUrl from 'browser-basedpyright/dist/pyright.worker.js?url'
+import { useEffect, useState } from 'react'
 
 import { appStore, editorPorts } from './composition-root.web'
 import { setPythonLspWorkerUrl } from './frontend/components/_features/[workspace]/editor/monaco/python-lsp'
 import { AppLayout } from './frontend/components/_templates/app-layout'
+import { getLanguage, i18n } from './frontend/locales/i18n'
 import { StartScreen } from './frontend/screens/start-screen'
 import { WorkspaceScreen } from './frontend/screens/workspace-screen'
 import { bootStLsp } from './frontend/services/st-lsp/boot'
@@ -62,10 +64,26 @@ function AppContent() {
   )
 }
 
+/** 当前语言（订阅 i18n 切换事件；菜单里调 setLanguage 后触发）。 */
+function useCurrentLanguage() {
+  const [language, setLanguageState] = useState(getLanguage)
+  useEffect(() => {
+    const handleChange = () => setLanguageState(getLanguage())
+    i18n.on('languageChanged', handleChange)
+    return () => {
+      i18n.off('languageChanged', handleChange)
+    }
+  }, [])
+  return language
+}
+
 export default function App() {
+  const language = useCurrentLanguage()
   return (
     <OpenPLCStoreProvider store={appStore}>
-      <AppContent />
+      {/* key 随语言变：重挂载界面树，让直接 i18n.t() 的组件（含 memo 组件）都按新语言重渲染；
+          store 在组件树外，项目/标签/编辑器状态不丢。 */}
+      <AppContent key={language} />
     </OpenPLCStoreProvider>
   )
 }
