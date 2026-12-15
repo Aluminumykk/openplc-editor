@@ -13,7 +13,7 @@ export const PlayIcon = (props: IIconProps) => {
       className={cn(`${sizeClasses}`, className)}
       {...res}
     >
-      <path d='M3.14258 11V1.57143L19.6426 11L3.14258 20.4286V11Z' fill={fill || '#B4D0FE'} />
+      <path d='M3.14258 11V1.57143L19.6426 11L3.14258 20.4286V11Z' fill={fill || '#22C55E'} />
     </svg>
   )
 }

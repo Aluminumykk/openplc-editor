@@ -13,7 +13,7 @@ export const StopIcon = (props: IIconProps) => {
       className={cn(`${sizeClasses}`, className)}
       {...res}
     >
-      <rect x='5' y='5' width='12' height='12' fill={fill || 'currentColor'} />
+      <rect x='5' y='5' width='12' height='12' fill={fill || '#EF4444'} />
     </svg>
   )
 }
