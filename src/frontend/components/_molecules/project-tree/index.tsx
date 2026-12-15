@@ -155,7 +155,8 @@ const ProjectTreeBranch = ({ branchTarget, children, ...res }: ProjectTreeBranch
   const handleLabel = useCallback((label: string | undefined) => unsavedLabel(label, associatedFile), [associatedFile])
 
   return (
-    <li aria-expanded={branchIsOpen} className='cursor-pointer aria-expanded:cursor-default ' {...res}>
+    // data-branch 供平台层按分支隐藏入口（web 构建隐藏 Servers/Remote Devices 等）；上游无同名属性。
+    <li aria-expanded={branchIsOpen} className='cursor-pointer aria-expanded:cursor-default ' data-branch={branchTarget} {...res}>
       <div
         className='flex w-full cursor-pointer flex-row items-center gap-1 py-1 pl-[18px] hover:bg-slate-50 dark:hover:bg-neutral-900'
         onClick={hasAssociatedPou ? handleBranchVisibility : undefined}

@@ -24,3 +24,22 @@
 .oplc-titlebar-content {
   background-color: #1c1c1c;
 }
+
+/* 隐藏 USCADA 形态不用的入口（USCADA 没有真实 runtime/服务器/远程设备/HMI）：
+   - 创建元素卡片：稳定钩子 data-testid（上游自带）
+   - 资源树分支：data-branch（本项目给 ProjectTreeBranch 加的一行 data 属性）
+   Remote Devices 的卡片与分支已由 device-adapter 能力声明关闭（见该文件），
+   这里兜底隐藏防止板卡数据变化后复活。逻辑全部保留，仅显示层隐藏。 */
+[data-testid='create-server'],
+[data-testid='create-remote-device'],
+[data-testid='create-hmi-screen'],
+[data-testid='create-hmi-widget'],
+[data-branch='server'],
+[data-branch='remote-device'],
+[data-branch='hmi'],
+/* 资源/设备分支在 web 端无叶子可渲染（targetScreen=null，Swarm 已确认），
+   空表头对玩家是纯干扰，一并隐藏 */
+[data-branch='resource'],
+[data-branch='device'] {
+  display: none !important;
+}
