@@ -25,6 +25,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { getWebDebugSession, type StatementDebugState } from '../debug-session'
 import { t } from '../i18n-web'
 import { isSimScanRunning } from '../simulator-adapter'
+import { isWasmRuntimeLive } from '../wasm'
 import { registerBreakpointHandler, setBreakpointGlyphs, showCurrentLine } from './decorations'
 
 /** 最近一次广播的 monaco 编辑器实例（showCurrentLine 的目标）。 */
@@ -98,11 +99,17 @@ export function DebugToolbar(): JSX.Element {
   const [evalOpen, setEvalOpen] = useState(false)
   const [evalResult, setEvalResult] = useState('')
   const [simRunning, setSimRunning] = useState(() => isSimScanRunning())
+  const [wasmLive, setWasmLive] = useState(() => isWasmRuntimeLive())
   const evalInputRef = useRef<HTMLInputElement | null>(null)
 
   // 仿真运行态没有订阅机制：500ms 轮询（▶ 开始 / ⏹ 暂停 / ⏩ 的禁用态依赖它）。
+  // 顺带轮询运行时形态：wasm 握手静默降级 mock 时，调试/断点全部无效却无任何
+  // 表面迹象——徽标让"程序在假跑"一眼可见。
   useEffect(() => {
-    const timer = setInterval(() => setSimRunning(isSimScanRunning()), 500)
+    const timer = setInterval(() => {
+      setSimRunning(isSimScanRunning())
+      setWasmLive(isWasmRuntimeLive())
+    }, 500)
     return () => clearInterval(timer)
   }, [])
 
@@ -200,6 +207,12 @@ export function DebugToolbar(): JSX.Element {
         title={`${t('debug.breakpoints')}: ${breakpointCount}`}
       >
         {breakpointCount > 0 ? breakpointCount : '·'}
+      </span>
+      <span
+        className={`wdb-strip-runtime${wasmLive ? ' wdb-strip-runtime-wasm' : ' wdb-strip-runtime-mock'}`}
+        title={wasmLive ? t('debug.runtimeWasm') : t('debug.runtimeMock')}
+      >
+        {wasmLive ? 'WASM' : 'MOCK'}
       </span>
       <button
         type='button'

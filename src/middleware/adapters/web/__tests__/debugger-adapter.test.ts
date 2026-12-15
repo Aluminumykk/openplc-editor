@@ -1,7 +1,9 @@
 /**
- * web debugger-adapter 单测：会话调试 + 自持扫描循环 + RUN/STOP + 断连语义。
+ * web debugger-adapter 单测：代理模型——监视视图挂靠仿真器的活动会话，
+ * 不自建会话/循环。
  *
- * 循环用 jest 假定时器驱动；resolveContext/createSession 全注入。
+ * 假 sim 句柄模拟 simulator-adapter 的模块级状态；driveScan 模拟仿真
+ * 扫描循环的一跳（step + 周期推进，同 simulator-adapter 循环 onResult）。
  */
 
 import { PlcRuntimeState } from '@root/backend/shared/simulator/types'
@@ -9,8 +11,7 @@ import { packDebugAddr, parseDebugMap } from '@root/frontend/utils/debug-parser'
 
 import type { DebuggerPort } from '../../../shared/ports/debugger-port'
 import type { CreateWasmSessionOptions, WasmSession } from '../wasm'
-import { WasmSessionError } from '../wasm'
-import { createWebDebuggerAdapter } from '../debugger-adapter'
+import { createWebDebuggerAdapter, type WebDebuggerSimAccess } from '../debugger-adapter'
 import type { ProjectSessionContext } from '../plc-project-context'
 import { t } from '../i18n-web'
 
@@ -29,7 +30,6 @@ interface FakeSession extends WasmSession {
   forceCalls: Array<[string, string]>
   writeCalls: Array<[string, string]>
   destroyed: boolean
-  failNextStep: boolean
   /** 设定后 step 返回这组变量（测变量集变化 → 索引表重建）。 */
   variablesOverride: Array<[string, string]> | null
 }
@@ -43,19 +43,19 @@ function fakeSession(initial: Array<[string, string]> = [['FLAG', 'false'], ['CO
     forceCalls: [],
     writeCalls: [],
     destroyed: false,
-    failNextStep: false,
     variablesOverride: null,
     async step() {
-      if (session.failNextStep) {
-        session.failNextStep = false
-        throw new WasmSessionError('worker 崩溃：oom', 'rpc')
-      }
       session.stepCount += 1
       for (const [name, value] of pendingForces) {
         values.set(name, value)
       }
       pendingForces.clear()
       const entries = session.variablesOverride ?? [...values.entries()]
+      // 仿真循环一跳 = 运行态落地：快照视图同步看到这组值（适配层按快照重同步）。
+      values.clear()
+      for (const [name, value] of entries) {
+        values.set(name, value)
+      }
       return { cycle: session.stepCount, variables: entries.map(([name, value]) => ({ name, value })) }
     },
     async stepTraced() {
@@ -64,14 +64,14 @@ function fakeSession(initial: Array<[string, string]> = [['FLAG', 'false'], ['CO
     async snapshot() {
       return Object.fromEntries(values.entries())
     },
-    async read(name: string) {
+    async read(name) {
       return values.get(name) ?? null
     },
-    async write(name: string, value: string) {
+    async write(name, value) {
       session.writeCalls.push([name, value])
       values.set(name, value)
     },
-    async force(name: string, value: string) {
+    async force(name, value) {
       session.forceCalls.push([name, value])
       pendingForces.set(name, value)
     },
@@ -100,44 +100,94 @@ function fakeSession(initial: Array<[string, string]> = [['FLAG', 'false'], ['CO
   return session
 }
 
+/** 假仿真句柄：等价 simulator-adapter 的模块级 sim 状态。 */
+interface FakeSim {
+  session: WasmSession | null
+  cycle: number
+  paused: boolean
+  pauseCalls: number
+  resumeCalls: number
+}
+
+function fakeSim(session: WasmSession | null): FakeSim {
+  return { session, cycle: 0, paused: false, pauseCalls: 0, resumeCalls: 0 }
+}
+
+function simAccess(state: FakeSim): WebDebuggerSimAccess {
+  return {
+    getActiveSession: () => state.session,
+    getCycle: () => state.cycle,
+    pauseScan: async () => {
+      state.paused = true
+      state.pauseCalls += 1
+      return state.session !== null
+    },
+    resumeScan: async () => {
+      state.paused = false
+      state.resumeCalls += 1
+      return state.session !== null
+    },
+  }
+}
+
+/** 模拟仿真扫描循环的一跳：step 并把周期写回（同 simulator-adapter onResult）。 */
+async function driveScan(state: FakeSim, session: FakeSession, steps = 1): Promise<void> {
+  for (let i = 0; i < steps; i += 1) {
+    const result = await session.step()
+    state.cycle = result.cycle
+  }
+}
+
 function makeAdapter(
   session: FakeSession,
   options: { context?: ProjectSessionContext | null } = {},
-): { adapter: DebuggerPort; seen: CreateWasmSessionOptions[]; resolveContext: jest.Mock } {
+): { adapter: DebuggerPort; seen: CreateWasmSessionOptions[]; resolveContext: jest.Mock; sim: FakeSim } {
   const seen: CreateWasmSessionOptions[] = []
   const resolveContext = jest.fn(() => (options.context === undefined ? CONTEXT : options.context))
+  const sim = fakeSim(session)
   const adapter = createWebDebuggerAdapter({
     createSession: async (opts) => {
       seen.push(opts)
       return session
     },
     resolveContext,
+    sim: simAccess(sim),
   })
-  return { adapter, seen, resolveContext }
+  return { adapter, seen, resolveContext, sim }
 }
 
 describe('connect / disconnect / isConnected', () => {
-  beforeEach(() => {
-    jest.useFakeTimers()
-  })
-  afterEach(() => {
-    jest.useRealTimers()
-  })
-
-  it('connect：建会话（源/入口/周期）+ 建索引表 + 循环启动（默认 RUNNING）', async () => {
+  it('connect：仿真在跑 → 建索引表（快照来自仿真会话），不另建会话', async () => {
     const session = fakeSession()
     const { adapter, seen } = makeAdapter(session)
 
     const result = await adapter.connect()
 
     expect(result.success).toBe(true)
-    expect(seen[0].source).toBe(SOURCE)
-    expect(seen[0].entry).toBe('Main')
-    expect(seen[0].cycleTimeMs).toBe(20)
     expect(adapter.isConnected()).toBe(true)
+    // 单一事实源：connect 不再建自己的会话（createSession 只服务探针）。
+    expect(seen).toHaveLength(0)
+    expect(session.destroyed).toBe(false)
+  })
 
-    await jest.advanceTimersByTimeAsync(60)
-    expect(session.stepCount).toBeGreaterThanOrEqual(2)
+  it('仿真未跑 → connect 明确报错（不偷偷建会话假跑）', async () => {
+    const session = fakeSession()
+    const { adapter, seen } = makeAdapter(session)
+    const sim = fakeSim(null)
+    const standalone = createWebDebuggerAdapter({
+      createSession: async (opts) => {
+        seen.push(opts)
+        return session
+      },
+      resolveContext: () => CONTEXT,
+      sim: simAccess(sim),
+    })
+
+    const result = await standalone.connect()
+    expect(result.success).toBe(false)
+    expect(result.error).toBe(t('simulator.notRunning'))
+    expect(standalone.isConnected()).toBe(false)
+    expect(seen).toHaveLength(0)
   })
 
   it('项目不可用 → connect 明确报错', async () => {
@@ -149,7 +199,7 @@ describe('connect / disconnect / isConnected', () => {
     expect(adapter.isConnected()).toBe(false)
   })
 
-  it('disconnect：停循环、销毁会话、广播 onDisconnected', async () => {
+  it('disconnect：只断视图——不销毁仿真会话、广播 onDisconnected', async () => {
     const session = fakeSession()
     const { adapter } = makeAdapter(session)
     const disconnected: number[] = []
@@ -160,7 +210,8 @@ describe('connect / disconnect / isConnected', () => {
 
     expect(result.success).toBe(true)
     expect(adapter.isConnected()).toBe(false)
-    expect(session.destroyed).toBe(true)
+    // 仿真会话归仿真器所有，disconnect 不动它。
+    expect(session.destroyed).toBe(false)
     expect(disconnected).toHaveLength(1)
   })
 
@@ -213,9 +264,11 @@ describe('readDebugFile（探针会话合成 debug-map v2）', () => {
       ['T', 'T#100ms'],
       ['S', "'hi'"],
     ])
+    const sim = fakeSim(session)
     const adapter = createWebDebuggerAdapter({
       createSession: async () => session,
       resolveContext: () => ({ source, errors: [], entry: 'Main', cycleTimeMs: 20, instanceName: 'INSTANCE0' }),
+      sim: simAccess(sim),
     })
 
     const map = parseDebugMap((await adapter.readDebugFile('/p', '')).content ?? '')
@@ -229,10 +282,11 @@ describe('readDebugFile（探针会话合成 debug-map v2）', () => {
     ])
   })
 
-  it('探针会话用完即销毁；connect 另建会话', async () => {
+  it('探针会话用完即销毁；connect 复用仿真会话，不另建', async () => {
     const probe = fakeSession()
     const main = fakeSession()
     const created: FakeSession[] = []
+    const sim = fakeSim(main)
     const adapter = createWebDebuggerAdapter({
       createSession: async () => {
         const session = created.length === 0 ? probe : main
@@ -240,6 +294,7 @@ describe('readDebugFile（探针会话合成 debug-map v2）', () => {
         return session
       },
       resolveContext: () => CONTEXT,
+      sim: simAccess(sim),
     })
 
     await adapter.readDebugFile('/p', '')
@@ -247,11 +302,13 @@ describe('readDebugFile（探针会话合成 debug-map v2）', () => {
     expect(main.destroyed).toBe(false)
 
     await adapter.connect()
-    expect(created).toHaveLength(2)
+    // connect 不再建会话：只有探针那一次。
+    expect(created).toHaveLength(1)
     expect(main.destroyed).toBe(false)
+    expect(adapter.isConnected()).toBe(true)
   })
 
-  it('坏源码（会话创建失败）→ success:false + 原因', async () => {
+  it('坏源码（探针会话创建失败）→ success:false + 原因', async () => {
     const adapter = createWebDebuggerAdapter({
       createSession: async () => {
         throw new Error('rbcpp: 解析失败 line 3')
@@ -304,71 +361,87 @@ describe('readDebugFile（探针会话合成 debug-map v2）', () => {
   })
 })
 
-describe('RUN/STOP 循环启停', () => {
-  beforeEach(() => {
-    jest.useFakeTimers()
-  })
-  afterEach(() => {
-    jest.useRealTimers()
-  })
-
-  it('STOPPED 停循环（会话与缓存保留），RUNNING 重起且沿用原周期', async () => {
+describe('RUN/STOP 代理到仿真循环', () => {
+  it('STOPPED → pauseSimScan；RUNNING → resumeSimScan；会话归仿真器不动', async () => {
     const session = fakeSession()
-    const { adapter } = makeAdapter(session)
+    const { adapter, sim } = makeAdapter(session)
     await adapter.connect()
-    await jest.advanceTimersByTimeAsync(40)
-    const stepsBeforeStop = session.stepCount
-    expect(stepsBeforeStop).toBeGreaterThan(0)
 
     const stopped = await adapter.setPlcState?.('STOPPED')
     expect(stopped).toEqual({ success: true, state: PlcRuntimeState.STOPPED })
-
-    await jest.advanceTimersByTimeAsync(100)
-    expect(session.stepCount).toBe(stepsBeforeStop)
+    expect(sim.paused).toBe(true)
+    expect(sim.pauseCalls).toBe(1)
     // STOPPED 下 isConnected 仍 true（会话活着，写入/强置可用）。
     expect(adapter.isConnected()).toBe(true)
 
     const running = await adapter.setPlcState?.('RUNNING')
     expect(running).toEqual({ success: true, state: PlcRuntimeState.RUNNING })
-    await jest.advanceTimersByTimeAsync(40)
-    expect(session.stepCount).toBeGreaterThan(stepsBeforeStop)
+    expect(sim.paused).toBe(false)
+    expect(sim.resumeCalls).toBe(1)
   })
 })
 
 describe('getVariablesList / 索引表重建', () => {
-  beforeEach(() => {
-    jest.useFakeTimers()
-  })
-  afterEach(() => {
-    jest.useRealTimers()
-  })
-
-  it('按索引表编码：BOOL 1B + INT 2B 小端，tick 增长', async () => {
+  it('按索引表编码：BOOL 1B + INT 2B 小端，tick 随仿真周期推进', async () => {
     const session = fakeSession([['FLAG', 'true'], ['COUNT', '7']])
-    const { adapter } = makeAdapter(session)
+    const { adapter, sim } = makeAdapter(session)
     await adapter.connect()
-    await jest.advanceTimersByTimeAsync(20)
+    await driveScan(sim, session, 2)
 
     const result = await adapter.getVariablesList([0, 1])
     expect(result.success).toBe(true)
     expect(result.data).toEqual([1, 7, 0])
     expect(result.lastIndex).toBe(1)
-    expect(result.tick).toBeGreaterThanOrEqual(1)
+    expect(result.tick).toBe(2)
   })
 
-  it('变量集变化（tick 驱动）→ 整表重建，新索引立即可读', async () => {
+  it('调试暂停（周期冻结）→ 值冻结，tick 不前进', async () => {
+    const session = fakeSession([['FLAG', 'true'], ['COUNT', '7']])
+    const { adapter, sim } = makeAdapter(session)
+    await adapter.connect()
+    await driveScan(sim, session, 1)
+
+    // 语句级调试暂停扫描循环：周期不再推进。
+    const before = await adapter.getVariablesList([1])
+    expect(before.tick).toBe(1)
+    const again = await adapter.getVariablesList([1])
+    expect(again.tick).toBe(1)
+    expect(again.data).toEqual(before.data)
+  })
+
+  it('变量集变化（新周期快照驱动）→ 整表重建，新索引立即可读', async () => {
     const session = fakeSession([['FLAG', 'false']])
-    const { adapter } = makeAdapter(session)
+    const { adapter, sim } = makeAdapter(session)
     await adapter.connect()
 
-    // 第一个周期后变量集扩成 FLAG+COUNT。
+    // 下一周期后变量集扩成 FLAG+COUNT。
     session.variablesOverride = [['FLAG', 'true'], ['COUNT', '9']]
-    await jest.advanceTimersByTimeAsync(20)
+    await driveScan(sim, session, 1)
 
     const result = await adapter.getVariablesList([1])
     expect(result.success).toBe(true)
-    // COUNT 重建后索引 1，INT 7→9：[9, 0]。
+    // COUNT 重建后索引 1，INT 9：[9, 0]。
     expect(result.data).toEqual([9, 0])
+  })
+
+  it('会话被仿真热重载替换 → 强制重同步，值来自新会话', async () => {
+    const first = fakeSession([['COUNT', '1']])
+    const second = fakeSession([['COUNT', '2']])
+    const sim = fakeSim(first)
+    const adapter = createWebDebuggerAdapter({
+      createSession: async () => first,
+      resolveContext: () => CONTEXT,
+      sim: simAccess(sim),
+    })
+    await adapter.connect()
+    await driveScan(sim, first, 1)
+    expect((await adapter.getVariablesList([0])).data).toEqual([1, 0])
+
+    // 仿真 reload：新会话接管，周期计数归零。
+    sim.session = second
+    sim.cycle = 0
+    await driveScan(sim, second, 1)
+    expect((await adapter.getVariablesList([0])).data).toEqual([2, 0])
   })
 
   it('未连接 → needsReconnect=true', async () => {
@@ -379,25 +452,18 @@ describe('getVariablesList / 索引表重建', () => {
   })
 })
 
-describe('setVariable（写/强置）', () => {
-  beforeEach(() => {
-    jest.useFakeTimers()
-  })
-  afterEach(() => {
-    jest.useRealTimers()
-  })
-
+describe('setVariable（写/强置，直达仿真会话）', () => {
   it('force：字节解码成 IEC 字面量 → session.force（排队，下周期生效）', async () => {
     const session = fakeSession([['FLAG', 'false']])
-    const { adapter } = makeAdapter(session)
+    const { adapter, sim } = makeAdapter(session)
     await adapter.connect()
 
     const result = await adapter.setVariable(0, true, new Uint8Array([1]))
     expect(result.success).toBe(true)
     expect(session.forceCalls).toEqual([['FLAG', 'TRUE']])
 
-    // 下一 tick 应用强置。
-    await jest.advanceTimersByTimeAsync(20)
+    // 下一扫描周期应用强置。
+    await driveScan(sim, session, 1)
     const values = await adapter.getVariablesList([0])
     expect(values.data).toEqual([1])
   })
@@ -441,29 +507,21 @@ describe('setVariable（写/强置）', () => {
   })
 })
 
-describe('会话死 → needsReconnect / onDisconnected', () => {
-  beforeEach(() => {
-    jest.useFakeTimers()
-  })
-  afterEach(() => {
-    jest.useRealTimers()
-  })
-
-  it('step 崩溃：广播断连、isConnected=false、getVariablesList 带 needsReconnect', async () => {
+describe('仿真会话消失 → needsReconnect / onDisconnected', () => {
+  it('仿真被停（会话消失）：广播断连、isConnected=false、读写拒绝', async () => {
     const session = fakeSession()
-    const { adapter } = makeAdapter(session)
+    const { adapter, sim } = makeAdapter(session)
     const disconnected: number[] = []
     adapter.onDisconnected(() => disconnected.push(1))
 
     await adapter.connect()
-    session.failNextStep = true
-    await jest.advanceTimersByTimeAsync(20)
+    // 仿真停止（红方块）= 会话销毁。断连是惰性检测：下一次端口调用时发现。
+    sim.session = null
 
-    expect(disconnected).toHaveLength(1)
     expect(adapter.isConnected()).toBe(false)
-    expect(session.destroyed).toBe(true)
 
     const result = await adapter.getVariablesList([0])
+    expect(disconnected).toHaveLength(1)
     expect(result.success).toBe(false)
     expect(result.needsReconnect).toBe(true)
 

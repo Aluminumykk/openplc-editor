@@ -1,26 +1,30 @@
 /**
  * Web DebuggerPort — 独立浏览器模式实装（工位 C 改线）。
  *
- * 没有 PLC 可连，但 rbcpp 会话就是"目标"：connect() 从当前打开工程拼出
- * 全量 ST、建会话、按 snapshot 建变量索引表，然后**适配层自持扫描循环**
- * （周期 = 任务 interval，缺省 20ms）——桌面侧由固件执行线程干的事，这里
- * 由 setInterval 代劳；UI 轮询（useDebugPolling → getVariablesList）读的是
- * 循环缓存的最新值，编码成桌面 debugger 线路同构的定长字节流。
+ * 单一事实源原则：web 独立模式只有一个真实 rbcpp 会话，归仿真器
+ * （simulator-adapter）所有。调试器端口是**监视/写入视图**，全部代理到
+ * 仿真器的活动会话与扫描循环，不自建会话、不自持循环——历史上两份会话
+ * 双跑同一程序，语句级调试暂停的只是一份，监视值却由另一份继续推进，
+ * "停在断点但变量还在跑"的假象即由此而来。
  *
- * RUN/STOP：connect 后默认 RUNNING（循环在跑）；setPlcState('STOPPED')
- * 停循环（会话与缓存值保留，写入/强置仍可用）；'RUNNING' 重起循环。
- *
- * 会话死（超时/崩溃/主动 disconnect 后的残留调用）：循环停、置断连、
- * 广播 onDisconnected；此后 getVariablesList 带 needsReconnect=true，
- * UI 据此重连（重连 = 再走一次 connect，全新会话）。
+ * - connect()：需仿真在跑（getActiveSimSession() 非空）；只建变量索引表
+ *   （快照取自仿真会话）。仿真未跑时明确报错，UI 据 needsReconnect 重试。
+ * - 值同步：getVariablesList 按 (会话句柄, 扫描周期数) 惰性重取快照——
+ *   周期由仿真循环推进，调试暂停扫描循环时周期冻结、值随之冻结，
+ *   面板"已停滞"与仿真状态严格一致；周期推进（或会话被热替换）即重同步。
+ * - setVariable：经仿真会话 write/force——写进的就是正在跑的那份程序。
+ * - RUN/STOP：代理 resumeSimScan/pauseSimScan（会话与缓存归仿真器管）。
+ * - disconnect()：只断视图，不动仿真会话（仿真停止 = 红方块，唯一销毁口）。
+ * - 仿真停止/会话消失：getVariablesList 检测 → 广播 onDisconnected +
+ *   needsReconnect，UI 据此重连（重连 = 仿真在跑时再 connect）。
  *
  * MD5 系：桌面校验编译产物的 MD5；web 独立模式以全量 ST 文本为校验对象，
  * FNV-1a（非加密）稳定指纹。readDebugFile 没有 .dbg 文件可读，就地建一个
- * **探针会话**（与 connect 的正会话同源：同 source/entry → rbcpp 对同一程序
- * 的快照枚举序确定一致），按 VariableTable 的枚举序合成 debug-map v2 返回
- * ——共享面的 parseDebugMap/buildDebugVariableTreeMap/useDebugPolling 因此
- * 原样工作：叶子 packed index（arrayIdx=0, elemIdx=表内下标）即本适配层
- * getVariablesList 的索引。
+ * **探针会话**（用完即毁，不参与执行：与正会话同源——同 source/entry →
+ * rbcpp 对同一程序的快照枚举序确定一致），按 VariableTable 的枚举序合成
+ * debug-map v2 返回——共享面的 parseDebugMap/buildDebugVariableTreeMap/
+ * useDebugPolling 因此原样工作：叶子 packed index（arrayIdx=0, elemIdx=表内
+ * 下标）即本适配层 getVariablesList 的索引。
  */
 
 import { PlcRuntimeState } from '@root/backend/shared/simulator/types'
@@ -32,32 +36,50 @@ import type { DebuggerPort } from '../../shared/ports/debugger-port'
 import type { DebugSetResult, DebugVariableResult, Md5VerifyResult, Unsubscribe } from '../../shared/ports/types'
 import {
   decodeValueBufferToText,
-  normalizeStepValue,
   parseDeclaredTypes,
   VariableTable,
 } from './debug-variable-table'
 import { t } from './i18n-web'
 import type { ProjectSessionContext } from './plc-project-context'
-import type { ScanLoop } from './session-scan-loop'
-import { createScanLoop, DEFAULT_SCAN_PERIOD_MS } from './session-scan-loop'
+import { DEFAULT_SCAN_PERIOD_MS } from './session-scan-loop'
+import { getActiveSimCycle, getActiveSimSession, pauseSimScan, resumeSimScan } from './simulator-adapter'
 import { fnv1aHex } from './stable-hash'
 import type { CreateWasmSessionOptions, WasmSession } from './wasm'
 import { createWasmSession } from './wasm'
 
+/** 仿真会话/循环的访问面（调试器代理目标）；默认 simulator-adapter 模块级句柄。 */
+export interface WebDebuggerSimAccess {
+  getActiveSession(): WasmSession | null
+  /** 仿真扫描周期计数（调试暂停时冻结）。 */
+  getCycle(): number
+  pauseScan(): Promise<boolean>
+  resumeScan(): Promise<boolean>
+}
+
 /** 测试注入口。 */
 export interface WebDebuggerAdapterDeps {
+  /** 仅供 readDebugFile 的探针会话使用。 */
   createSession?: (options: CreateWasmSessionOptions) => Promise<WasmSession>
   /** 当前打开工程 → 会话上下文；返回 null 或 source=null 即不可用。 */
   resolveContext?: () => ProjectSessionContext | null
+  /** 仿真会话/循环访问；缺省接 simulator-adapter 模块级句柄。 */
+  sim?: WebDebuggerSimAccess
 }
 
 export function createWebDebuggerAdapter(deps: WebDebuggerAdapterDeps = {}): DebuggerPort {
   const createSession = deps.createSession ?? createWasmSession
+  const sim: WebDebuggerSimAccess =
+    deps.sim ?? {
+      getActiveSession: getActiveSimSession,
+      getCycle: getActiveSimCycle,
+      pauseScan: pauseSimScan,
+      resumeScan: resumeSimScan,
+    }
 
   /**
    * 探针会话合成 debug-map v2（readDebugFile 用，connect 之前执行）。
    *
-   * 与 connect 的正会话同源（同 source/entry/cycleTime）→ rbcpp 对同一程序
+   * 与正会话同源（同 source/entry/cycleTime）→ rbcpp 对同一程序
    * 的快照枚举序确定一致，探针里 VariableTable 的枚举序即正会话索引表的序。
    * 叶子只收标量（VariableTable 的过滤语义），elemIdx = 表内下标；
    * arrayIdx 恒 0，packed index（arrayIdx<<16|elemIdx）即表内下标本身，
@@ -105,127 +127,89 @@ export function createWebDebuggerAdapter(deps: WebDebuggerAdapterDeps = {}): Deb
     }
   }
 
-  let session: WasmSession | null = null
   let table: VariableTable | null = null
-  let cycle = 0
   let connected = false
-  let loop: ScanLoop | null = null
-  /** 本会话的扫描周期（connect 时定下；RUN/STOP 重起循环沿用）。 */
-  let scanPeriodMs = DEFAULT_SCAN_PERIOD_MS
   /** readDebugFile 缓存的上下文：connect() 优先消费，避免二次转译。 */
   let pendingContext: ProjectSessionContext | null = null
 
   const disconnectListeners = new Set<() => void>()
 
-  const isDeadNow = (): boolean => !connected || session === null
-
-  /** 会话死：停循环、清状态、广播断连（UI 据此重连）。 */
-  const die = (): void => {
-    loop?.stop()
-    loop = null
-    const dead = session
-    session = null
-    table = null
-    connected = false
-    void dead?.destroy().catch(() => undefined)
-    for (const listener of disconnectListeners) listener()
+  /**
+   * 活会话 or null：未连接或仿真会话已消失时走死亡路径——
+   * 清视图状态、广播断连（UI 据此弹重连），调用方转 needsReconnect。
+   */
+  const liveSessionOrDie = (): WasmSession | null => {
+    const session = sim.getActiveSession()
+    if (!connected || session === null) {
+      connected = false
+      table = null
+      for (const listener of disconnectListeners) listener()
+      return null
+    }
+    return session
   }
 
-  const startLoopIfRunning = (): void => {
-    const active = session
-    if (!active) {
+  /**
+   * 每次读取前重取快照同步索引表（变量集变化时整表重建）。
+   * 不按键期做节省：snapshot 是本地 worker RPC（亚毫秒级），而暂停/调试态下
+   * 值仍会变（write 立即生效、force 下周期生效、语句级单步改变量）——
+   * 漏同步会让监视值在单步后停在旧值。
+   */
+  const syncFromSnapshot = async (session: WasmSession): Promise<void> => {
+    if (table === null) {
       return
     }
-    if (!loop) {
-      loop = createScanLoop({
-        periodMs: scanPeriodMs,
-        step: () => active.step(),
-        onResult: (result) => {
-          cycle = result.cycle
-          if (table) {
-            // tick 变化检测：变量集变了就整表重建（索引重排）。
-            table.sync(new Map(result.variables.map((variable) => [variable.name, normalizeStepValue(variable.value)])))
-          }
-        },
-        onError: () => {
-          die()
-        },
-      })
-    }
-    loop.start()
+    const snapshot = await session.snapshot()
+    table.sync(new Map(Object.entries(snapshot)))
   }
 
-  activeSnapshot = () => (session ? session.snapshot() : Promise.resolve(null))
   return {
     async connect(): Promise<{ success: boolean; error?: string }> {
-      if (session) {
-        // 已有会话：先干净地断掉（重连语义 = 全新会话）。
-        loop?.stop()
-        const previous = session
-        session = null
-        await previous.destroy().catch(() => undefined)
-      }
-
       const context = pendingContext ?? deps.resolveContext?.() ?? null
       pendingContext = null
       if (!context || context.source === null) {
         const error = context?.errors?.join('; ') || t('debugger.projectUnavailable')
         return { success: false, error }
       }
-
-      const cycleMs = context.cycleTimeMs ?? DEFAULT_SCAN_PERIOD_MS
-      try {
-        const created = await createSession({
-          source: context.source,
-          entry: context.entry,
-          cycleTimeMs: cycleMs,
-        })
-        session = created
-        cycle = 0
-        scanPeriodMs = cycleMs
-        const built = new VariableTable(parseDeclaredTypes(context.source))
-        const snapshot = await created.snapshot()
-        built.sync(new Map(Object.entries(snapshot)))
-        table = built
-      } catch (error) {
-        session = null
-        table = null
-        return { success: false, error: error instanceof Error ? error.message : String(error) }
+      const session = sim.getActiveSession()
+      if (session === null) {
+        // 单一事实源：监视的是仿真器那份会话，仿真没在跑就没什么可监视的。
+        return { success: false, error: t('simulator.notRunning') }
       }
-
+      const built = new VariableTable(parseDeclaredTypes(context.source))
+      const snapshot = await session.snapshot()
+      built.sync(new Map(Object.entries(snapshot)))
+      table = built
       connected = true
-      startLoopIfRunning()
       return { success: true }
     },
 
-    async disconnect(): Promise<{ success: boolean }> {
-      loop?.stop()
-      loop = null
-      const current = session
-      session = null
-      table = null
+    disconnect(): Promise<{ success: boolean }> {
+      // 只断视图：仿真会话归仿真器所有（停止仿真是唯一销毁口）。
       connected = false
-      await current?.destroy().catch(() => undefined)
+      table = null
       for (const listener of disconnectListeners) listener()
-      return { success: true }
+      return Promise.resolve({ success: true })
     },
 
-    // 编码是纯本地计算（值来自循环缓存），同步算完按端口契约回 Promise。
-    getVariablesList(indexes: number[]): Promise<DebugVariableResult> {
-      if (isDeadNow() || !table) {
+    async getVariablesList(indexes: number[]): Promise<DebugVariableResult> {
+      const session = liveSessionOrDie()
+      if (session === null || !table) {
         return Promise.resolve({ success: false, error: t('debugger.notConnected'), needsReconnect: true })
       }
+      await syncFromSnapshot(session)
       const { bytes, processed } = table.encode(indexes)
-      return Promise.resolve({
+      return {
         success: true,
-        tick: cycle,
+        tick: sim.getCycle(),
         lastIndex: processed > 0 ? processed - 1 : undefined,
         data: bytes,
-      })
+      }
     },
 
     async setVariable(index: number, force: boolean, valueBuffer?: Uint8Array): Promise<DebugSetResult> {
-      if (isDeadNow() || !session || !table) {
+      const session = liveSessionOrDie()
+      if (session === null || !table) {
         return { success: false, error: t('debugger.notConnected') }
       }
       const entry = table.entryAt(index)
@@ -242,7 +226,7 @@ export function createWebDebuggerAdapter(deps: WebDebuggerAdapterDeps = {}): Deb
         return { success: false, error: t('debugger.valueDecodeFailed', { index, type: entry.type }) }
       }
       try {
-        // force=true：排队强置、下一周期生效（RUNNING 循环的下一 tick 兑现）；
+        // force=true：排队强置、下一扫描周期开始应用（仿真循环下一 tick 兑现）；
         // force=false：普通写，两个周期之间生效。
         await (force ? session.force(entry.name, text) : session.write(entry.name, text))
         return { success: true }
@@ -294,24 +278,26 @@ export function createWebDebuggerAdapter(deps: WebDebuggerAdapterDeps = {}): Deb
     },
 
     setPlcState(state: 'RUNNING' | 'STOPPED'): Promise<PlcControlResult> {
-      if (isDeadNow()) {
+      if (liveSessionOrDie() === null) {
         return Promise.resolve({ success: false, error: t('debugger.notConnected') })
       }
       if (state === 'RUNNING') {
-        startLoopIfRunning()
+        void sim.resumeScan()
         return Promise.resolve({ success: true, state: PlcRuntimeState.RUNNING })
       }
-      // STOPPED：停循环但保留会话与缓存值（写入/强置仍可用，桌面语义）。
-      loop?.stop()
+      // STOPPED：暂停仿真扫描循环（会话与缓存归仿真器管，写入/强置仍可用）。
+      void sim.pauseScan()
       return Promise.resolve({ success: true, state: PlcRuntimeState.STOPPED })
     },
 
     isConnected(): boolean {
-      return !isDeadNow()
+      return connected && sim.getActiveSession() !== null
     },
   }
 }
-// AI 桥（uplc-bridge）只读出口：最近一个适配器实例的活会话快照（名→值文本）。
-let activeSnapshot: (() => Promise<Record<string, string> | null>) | null = null
-export const getActiveSessionSnapshot = (): Promise<Record<string, string> | null> =>
-  activeSnapshot ? activeSnapshot() : Promise.resolve(null)
+
+// AI 桥（uplc-bridge）只读出口：仿真活动会话的快照（名→值文本）；无仿真 = null。
+export const getActiveSessionSnapshot = (): Promise<Record<string, string> | null> => {
+  const session = getActiveSimSession()
+  return session ? session.snapshot() : Promise.resolve(null)
+}

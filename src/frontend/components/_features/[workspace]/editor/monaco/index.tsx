@@ -1133,6 +1133,11 @@ void loop()
 
   const monacoEditorUserOptions: monacoEditorOptionsType = {
     minimap: { enabled: false },
+    // 断点字形边距（web 调试 UI 的断点圆点载体）。必须在这里给而不是运行时
+    // updateOptions：@monaco-editor/react 在 options 引用变化（每次渲染都是新
+    // 对象）时全量重刷选项，运行时的 updateOptions 会被下一次渲染盖掉，字形
+    // 边距悄悄消失、断点点击再也落不到 GUTTER_GLYPH_MARGIN。
+    glyphMargin: true,
     dropIntoEditor: { enabled: true },
     readOnly: isDebuggerVisible,
     // Forces Monaco's classic textarea input instead of EditContext: Safari's support is

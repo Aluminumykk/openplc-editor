@@ -90,6 +90,36 @@
   color: #fff;
 }
 
+/* 运行时形态徽标：WASM=真实 rbcpp；MOCK=内存降级（调试无效）。 */
+.wdb-strip-runtime {
+  min-width: 26px;
+  padding: 1px 4px;
+  border-radius: 9px;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #9aa3b8;
+}
+
+.wdb-strip-runtime-wasm {
+  border-color: rgba(34, 197, 94, 0.55);
+  color: #4ade80;
+}
+
+.wdb-strip-runtime-mock {
+  border-color: rgba(239, 68, 68, 0.65);
+  color: #f87171;
+  animation: wdb-mock-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes wdb-mock-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
 /* 状态点：灰=就绪 琥珀=运行中 绿=已停止 红=错误；title 带全文。 */
 .wdb-strip-status {
   width: 9px;

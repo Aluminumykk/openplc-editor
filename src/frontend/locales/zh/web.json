@@ -12,7 +12,9 @@
     "stateRunning": "运行中",
     "stateIdle": "就绪",
     "breakpoints": "断点",
-    "evaluate": "表达式求值"
+    "evaluate": "表达式求值",
+    "runtimeWasm": "PLC 运行时：rbcpp WASM（真实执行）",
+    "runtimeMock": "PLC 运行时：内存降级（程序不执行，调试/断点无效）"
   },
   "debugger": {
     "notConnected": "调试与监视仅在 UE 内嵌编辑器中可用。",

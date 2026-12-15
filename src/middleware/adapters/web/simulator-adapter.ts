@@ -40,11 +40,15 @@ import { createWasmSession } from './wasm'
 let activeSession: WasmSession | null = null
 let activeLoop: ScanLoop | null = null
 let activeRunning = false
+let activeCycle = 0
 
 function setActive(session: WasmSession | null, loop: ScanLoop | null, running: boolean): void {
   activeSession = session
   activeLoop = loop
   activeRunning = running
+  if (!running) {
+    activeCycle = 0
+  }
 }
 
 /**
@@ -52,6 +56,15 @@ function setActive(session: WasmSession | null, loop: ScanLoop | null, running: 
  */
 export function getActiveSimSession(): WasmSession | null {
   return activeSession
+}
+
+/**
+ * 当前仿真会话的扫描周期计数（监视面板的 tick 源）；无仿真 = 0。
+ * 由扫描循环的 onResult 推进——调试暂停扫描循环时冻结，
+ * 监视面板据此显示"已停滞"，与仿真状态严格一致。
+ */
+export function getActiveSimCycle(): number {
+  return activeCycle
 }
 
 /**
@@ -191,6 +204,7 @@ export function createWebSimulatorAdapter(deps: WebSimulatorAdapterDeps = {}): S
         session = created
         loadedSource = firmware
         cycle = 0
+        activeCycle = 0
         await ensureTable()
       } catch (error) {
         session = null
@@ -204,6 +218,7 @@ export function createWebSimulatorAdapter(deps: WebSimulatorAdapterDeps = {}): S
         step: () => active.step(),
         onResult: (result) => {
           cycle = result.cycle
+          activeCycle = result.cycle
           latestValues = new Map(result.variables.map((variable) => [variable.name, normalizeStepValue(variable.value)]))
           if (table) {
             table.sync(latestValues)

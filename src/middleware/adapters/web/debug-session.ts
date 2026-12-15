@@ -340,15 +340,22 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
     }
     try {
       await current.debugClearBreakpoints()
+      const skipped: Array<{ file: string; line: number; reason: string }> = []
       for (const breakpoint of breakpoints) {
         if (breakpoint.file !== state.file) {
+          skipped.push({ ...breakpoint, reason: `非当前调试文件（当前=${String(state.file)}）` })
           continue
         }
         const combined = toCombinedLine(breakpoint.file, breakpoint.line)
         if (combined === null) {
+          skipped.push({ ...breakpoint, reason: '行号换算失败（无节映射/body/越界）' })
           continue
         }
         await current.debugAddBreakpoint(combined)
+      }
+      if (skipped.length > 0) {
+        // 静默跳过曾让"断点打了却不命中"无从排查——至少留一条可搜的痕。
+        console.warn('[uplc-debug] 以下断点未下发到会话：', skipped)
       }
     } catch {
       // 会话死等：清单仍是事实源。

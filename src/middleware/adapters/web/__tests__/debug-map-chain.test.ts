@@ -15,7 +15,7 @@ import { buildDebugVariableTreeMap, debugMapToEntries, deriveVariableIndexMap } 
 
 import type { PLCInstance, PLCPou, PLCVariable } from '../../../shared/ports/types'
 import type { WasmSession } from '../wasm'
-import { createWebDebuggerAdapter } from '../debugger-adapter'
+import { createWebDebuggerAdapter, type WebDebuggerSimAccess } from '../debugger-adapter'
 import type { ProjectSessionContext } from '../plc-project-context'
 
 const SOURCE =
@@ -97,6 +97,17 @@ function mainPou(): PLCPou {
   }
 }
 
+/** 假仿真句柄：监视视图代理到它（等价 simulator-adapter 模块级状态）。 */
+function simAccess(session: WasmSession): WebDebuggerSimAccess {
+  const state = { cycle: 0 }
+  return {
+    getActiveSession: () => session,
+    getCycle: () => state.cycle,
+    pauseScan: async () => true,
+    resumeScan: async () => true,
+  }
+}
+
 describe('合成 debug-map → 共享面消费链路', () => {
   it('parseDebugMap 接受合成 map；树建出非空叶子且全部带 debugIndex', async () => {
     const adapter = createWebDebuggerAdapter({
@@ -140,9 +151,11 @@ describe('合成 debug-map → 共享面消费链路', () => {
   })
 
   it('轮询对拍：packed index 读回的字节经 walkDebugResponse 解出快照值', async () => {
+    const session = fakeSession()
     const adapter = createWebDebuggerAdapter({
-      createSession: async () => fakeSession(),
+      createSession: async () => session,
       resolveContext: () => CONTEXT,
+      sim: simAccess(session),
     })
 
     const map = parseDebugMap((await adapter.readDebugFile('/p', '')).content ?? '')!
