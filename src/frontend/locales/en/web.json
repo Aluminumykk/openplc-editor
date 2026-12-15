@@ -38,6 +38,8 @@
     "cancelledDescription": "No project selected",
     "cloudPublishUnsupported": "This build cannot publish to a cloud.",
     "failedToOpen": "Failed to open project",
+    "saveAsNeedsChromium": "Save As needs Chrome/Edge",
+    "saveAsNeedsChromiumHint": "Save As needs a Chromium browser (Chrome/Edge) to pick a local folder. Use File → Export PLCopen XML to keep a copy instead.",
     "unknownProject": "Unknown project: {{path}}",
     "openRecentTitle": "Open a recent project",
     "noDirectoryPicker": "This browser cannot pick a local directory. Choose a project from the recent list instead.",

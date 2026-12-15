@@ -38,6 +38,8 @@
     "cancelledDescription": "未选择项目",
     "cloudPublishUnsupported": "此构建无法发布到云端。",
     "failedToOpen": "打开项目失败",
+    "saveAsNeedsChromium": "另存为需要 Chrome/Edge",
+    "saveAsNeedsChromiumHint": "「另存为」需要 Chrome/Edge 选择本地文件夹；可用「文件 → 导出 PLCopen XML」保存副本。",
     "unknownProject": "未知项目：{{path}}",
     "openRecentTitle": "打开最近项目",
     "noDirectoryPicker": "此浏览器无法选择本地目录，请从最近项目列表中选择。",

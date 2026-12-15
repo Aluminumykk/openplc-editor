@@ -328,8 +328,42 @@ export function createWebProjectAdapter(store: OpenPLCStore): ProjectPort {
     },
 
     async pickPath(): Promise<{ success: boolean; path?: string; error?: { title: string; description: string } }> {
-      // 新建项目不再需要选目录（存 IndexedDB）；该入口仅桌面表单用。
-      return { success: false, error: CANCELLED() }
+      // 「另存为」的目的地选择：File System Access 目录选择器。
+      // 选定的目录包成一个新的 /webdir/<id> 记录（saveProject 的既有目录
+      // 写回机制接管后续保存）；非 Chromium（无 FSA）明确报错并引导导出。
+      if (typeof window.showDirectoryPicker !== 'function') {
+        return {
+          success: false,
+          error: {
+            title: t('project.saveAsNeedsChromium'),
+            description: t('project.saveAsNeedsChromiumHint'),
+          },
+        }
+      }
+      try {
+        const handle = await window.showDirectoryPicker({ mode: 'readwrite' })
+        const id = newId()
+        await putProjectRecord({
+          id,
+          name: handle.name,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          files: {},
+          dirHandle: handle,
+        })
+        return { success: true, path: webProjectPath('dir', id) }
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return { success: false, error: CANCELLED() }
+        }
+        return {
+          success: false,
+          error: {
+            title: t('project.failedToOpen'),
+            description: error instanceof Error ? error.message : String(error),
+          },
+        }
+      }
     },
 
     async getRecentProjects(): Promise<RecentProject[]> {
