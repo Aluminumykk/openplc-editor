@@ -75,13 +75,26 @@ describe('deriveEntryAndCycle', () => {
 })
 
 describe('resolveProjectContext', () => {
-  it('转译成功：全量 ST + 入口 + 周期', () => {
+  it('转译成功：全量 ST + 入口 + 周期 + 实例名', () => {
     const context = resolveProjectContext(projectData())
     expect(context.errors).toEqual([])
     expect(context.source).toContain('PROGRAM Main')
     expect(context.source).toContain('Counter := Counter + 1;')
     expect(context.entry).toBe('Main')
     expect(context.cycleTimeMs).toBe(20)
+    expect(context.instanceName).toBe('MainInstance')
+  })
+
+  it('实例名：entry 命中的实例（entry 由 instances[0].program 派生，即 instances[0]）；无实例 → null', () => {
+    const data = projectData()
+    data.configurations.resource.instances = [
+      { name: 'First', task: 'MainTask', program: 'Main' },
+      { name: 'Second', task: 'MainTask', program: 'Other' },
+    ]
+    expect(resolveProjectContext(data).instanceName).toBe('First')
+
+    data.configurations.resource.instances = []
+    expect(resolveProjectContext(data).instanceName).toBeNull()
   })
 
   it('转译失败：source=null + errors 带原因（Interrupt 任务缺信号源，配置段抛错）', () => {

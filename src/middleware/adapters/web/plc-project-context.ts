@@ -27,6 +27,23 @@ export interface ProjectSessionContext {
   entry: string | null
   /** 每周期毫秒数（任务 interval）；无任务/解析失败时 null（rbcpp 按 1ms，调用方自定缺省）。 */
   cycleTimeMs: number | null
+  /**
+   * 实例名（configurations.resource.instances）：优先取 program 与 entry 一致的
+   * 实例，否则 instances[0]；无实例时 null。调试 map 的叶子路径
+   * （`INSTANCE0.VAR`）用它做前缀，与桌面 buildDebugPath 的实例前缀同源。
+   */
+  instanceName: string | null
+}
+
+/** 实例名推导：entry 命中的实例优先，退到 instances[0]。 */
+function deriveInstanceName(instances: PLCInstance[], entry: string | null): string | null {
+  if (instances.length === 0) {
+    return null
+  }
+  const match = entry
+    ? instances.find((instance) => instance.program?.toUpperCase() === entry.toUpperCase())
+    : undefined
+  return (match ?? instances[0]).name ?? null
 }
 
 /** 解析 `T#20ms` / `T#1.5s` / `T#500us` / `T#2m` / `T#1h` → 毫秒；不识别返回 null。 */
@@ -86,17 +103,25 @@ export function deriveEntryAndCycle(projectData: PLCProjectData): { entry: strin
  */
 export function resolveProjectContext(projectData: PLCProjectData): ProjectSessionContext {
   const { entry, cycleTimeMs } = deriveEntryAndCycle(projectData)
+  const instanceName = deriveInstanceName(projectData.configurations?.resource?.instances ?? [], entry)
 
   let result
   try {
     result = transpileToSt(fromPortShape(projectData))
   } catch (error) {
-    return { source: null, errors: [error instanceof Error ? error.message : String(error)], entry, cycleTimeMs }
+    return {
+      source: null,
+      errors: [error instanceof Error ? error.message : String(error)],
+      entry,
+      cycleTimeMs,
+      instanceName,
+    }
   }
   return {
     source: result.programSt,
     errors: result.errors,
     entry,
     cycleTimeMs,
+    instanceName,
   }
 }

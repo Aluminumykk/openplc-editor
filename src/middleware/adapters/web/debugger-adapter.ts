@@ -15,12 +15,17 @@
  * UI 据此重连（重连 = 再走一次 connect，全新会话）。
  *
  * MD5 系：桌面校验编译产物的 MD5；web 独立模式以全量 ST 文本为校验对象，
- * FNV-1a（非加密）稳定指纹。readDebugFile 没有 .dbg 文件可读，返回会话
- * 上下文的元信息 JSON（格式标记 uplc-web-debug-meta）——索引空间由本
- * 适配层自持，不走 debug-map.json。
+ * FNV-1a（非加密）稳定指纹。readDebugFile 没有 .dbg 文件可读，就地建一个
+ * **探针会话**（与 connect 的正会话同源：同 source/entry → rbcpp 对同一程序
+ * 的快照枚举序确定一致），按 VariableTable 的枚举序合成 debug-map v2 返回
+ * ——共享面的 parseDebugMap/buildDebugVariableTreeMap/useDebugPolling 因此
+ * 原样工作：叶子 packed index（arrayIdx=0, elemIdx=表内下标）即本适配层
+ * getVariablesList 的索引。
  */
 
 import { PlcRuntimeState } from '@root/backend/shared/simulator/types'
+import type { DebugMap } from '@root/frontend/utils/debug-parser'
+import { getTypeSizeByName } from '@root/frontend/utils/variable-sizes'
 
 import type { PlcControlResult } from '../../../backend/shared/debug/types'
 import type { DebuggerPort } from '../../shared/ports/debugger-port'
@@ -48,6 +53,57 @@ export interface WebDebuggerAdapterDeps {
 
 export function createWebDebuggerAdapter(deps: WebDebuggerAdapterDeps = {}): DebuggerPort {
   const createSession = deps.createSession ?? createWasmSession
+
+  /**
+   * 探针会话合成 debug-map v2（readDebugFile 用，connect 之前执行）。
+   *
+   * 与 connect 的正会话同源（同 source/entry/cycleTime）→ rbcpp 对同一程序
+   * 的快照枚举序确定一致，探针里 VariableTable 的枚举序即正会话索引表的序。
+   * 叶子只收标量（VariableTable 的过滤语义），elemIdx = 表内下标；
+   * arrayIdx 恒 0，packed index（arrayIdx<<16|elemIdx）即表内下标本身，
+   * getVariablesList 直接按它索引。探针失败（坏源码等）向上抛，调用方转
+   * { success:false }。
+   */
+  const synthesizeDebugMap = async (
+    source: string,
+    entry: string | null,
+    cycleTimeMs: number | null,
+    instanceName: string | null,
+  ): Promise<DebugMap> => {
+    const probe = await createSession({
+      source,
+      entry,
+      cycleTimeMs: cycleTimeMs ?? DEFAULT_SCAN_PERIOD_MS,
+    })
+    try {
+      const snapshot = await probe.snapshot()
+      const table = new VariableTable(parseDeclaredTypes(source))
+      table.sync(new Map(Object.entries(snapshot)))
+      const instance = (instanceName ?? 'INSTANCE0').toUpperCase()
+      const typeTags: Record<string, number> = {}
+      const leaves = table.list().map((entry_, elemIdx) => {
+        if (typeTags[entry_.type] === undefined) {
+          typeTags[entry_.type] = Object.keys(typeTags).length
+        }
+        return {
+          arrayIdx: 0,
+          elemIdx,
+          path: `${instance}.${entry_.name}`.toUpperCase(),
+          type: entry_.type,
+          size: getTypeSizeByName(entry_.type),
+        }
+      })
+      return {
+        version: 2,
+        md5: fnv1aHex(source),
+        typeTags,
+        arrays: [{ index: 0, count: leaves.length }],
+        leaves,
+      }
+    } finally {
+      await probe.destroy().catch(() => undefined)
+    }
+  }
 
   let session: WasmSession | null = null
   let table: VariableTable | null = null
@@ -215,22 +271,20 @@ export function createWebDebuggerAdapter(deps: WebDebuggerAdapterDeps = {}): Deb
       _projectPath: string,
       _boardTarget: string,
     ): Promise<{ success: boolean; content?: string; error?: string }> {
-      // 没有 .dbg/debug-map.json：返回会话上下文的元信息，并缓存给 connect()
-      // 消费（桌面 useDebugSession 的调用序是 readDebugFile → connect）。
+      // 没有 .dbg/debug-map.json 文件：建探针会话现场合成 v2 map，并缓存工程
+      // 上下文给 connect() 消费（桌面 useDebugSession 的调用序是
+      // readDebugFile → connect）。
       const context = deps.resolveContext?.() ?? null
       if (!context || context.source === null) {
         return Promise.resolve({ success: false, error: context?.errors?.join('; ') || t('debugger.projectUnavailable') })
       }
       pendingContext = context
-      const meta = {
-        format: 'uplc-web-debug-meta',
-        version: 1,
-        entry: context.entry,
-        cycleTimeMs: context.cycleTimeMs,
-        sourceHash: fnv1aHex(context.source),
-        note: t('debugger.metaNote'),
-      }
-      return Promise.resolve({ success: true, content: JSON.stringify(meta, null, 2) })
+      return synthesizeDebugMap(context.source, context.entry, context.cycleTimeMs, context.instanceName)
+        .then((map) => ({ success: true, content: JSON.stringify(map) }))
+        .catch((error) => ({
+          success: false,
+          error: error instanceof Error ? error.message : String(error),
+        }))
     },
 
     onDisconnected(callback: () => void): Unsubscribe {

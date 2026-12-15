@@ -5,6 +5,7 @@
  */
 
 import { PlcRuntimeState } from '@root/backend/shared/simulator/types'
+import { packDebugAddr, parseDebugMap } from '@root/frontend/utils/debug-parser'
 
 import type { DebuggerPort } from '../../../shared/ports/debugger-port'
 import type { CreateWasmSessionOptions, WasmSession } from '../wasm'
@@ -20,6 +21,7 @@ const CONTEXT: ProjectSessionContext = {
   errors: [],
   entry: 'Main',
   cycleTimeMs: 20,
+  instanceName: 'INSTANCE0',
 }
 
 interface FakeSession extends WasmSession {
@@ -162,21 +164,143 @@ describe('connect / disconnect / isConnected', () => {
     expect(disconnected).toHaveLength(1)
   })
 
-  it('readDebugFile 返回元信息 JSON 并缓存；connect 消费缓存不二次转译', async () => {
+  it('readDebugFile 缓存上下文；connect 消费缓存不二次转译', async () => {
     const session = fakeSession()
     const { adapter, resolveContext } = makeAdapter(session)
 
     const debugFile = await adapter.readDebugFile('/p', '')
     expect(debugFile.success).toBe(true)
-    const meta = JSON.parse(debugFile.content ?? '{}')
-    expect(meta.format).toBe('uplc-web-debug-meta')
-    expect(meta.entry).toBe('Main')
-    expect(meta.cycleTimeMs).toBe(20)
-    expect(meta.sourceHash).toMatch(/^[0-9a-f]{8}$/)
+    expect(parseDebugMap(debugFile.content ?? '')).toBeDefined()
 
     await adapter.connect()
     // readDebugFile 1 次 + connect 0 次（吃缓存）。
     expect(resolveContext).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('readDebugFile（探针会话合成 debug-map v2）', () => {
+  it('返回 version:2 合法 map：叶子按快照枚举序，path=实例.变量（大写），packed index==elemIdx', async () => {
+    const session = fakeSession([['FLAG', 'true'], ['COUNT', '7']])
+    const { adapter } = makeAdapter(session)
+
+    const result = await adapter.readDebugFile('/p', '')
+    expect(result.success).toBe(true)
+    const map = parseDebugMap(result.content ?? '')
+    expect(map).toBeDefined()
+    expect(map!.version).toBe(2)
+    expect(map!.md5).toMatch(/^[0-9a-f]{8}$/)
+    expect(map!.arrays).toEqual([{ index: 0, count: 2 }])
+    expect(map!.leaves).toEqual([
+      { arrayIdx: 0, elemIdx: 0, path: 'INSTANCE0.FLAG', type: 'BOOL', size: 1 },
+      { arrayIdx: 0, elemIdx: 1, path: 'INSTANCE0.COUNT', type: 'INT', size: 2 },
+    ])
+    // typeTags：每型一个稳定编号（首见序）。
+    expect(map!.typeTags).toEqual({ BOOL: 0, INT: 1 })
+    // packed index（arrayIdx<<16|elemIdx）== elemIdx == 索引表下标。
+    for (const leaf of map!.leaves) {
+      expect(packDebugAddr(leaf)).toBe(leaf.elemIdx)
+    }
+  })
+
+  it('类型/尺寸表：BOOL 1 / INT 2 / DINT 4 / REAL 4 / TIME 8 / STRING 127', async () => {
+    const source =
+      'PROGRAM Main VAR B : BOOL; I : INT; D : DINT; R : REAL; T : TIME; S : STRING; END_VAR END_PROGRAM'
+    const session = fakeSession([
+      ['B', 'true'],
+      ['I', '5'],
+      ['D', '70000'],
+      ['R', '1.5'],
+      ['T', 'T#100ms'],
+      ['S', "'hi'"],
+    ])
+    const adapter = createWebDebuggerAdapter({
+      createSession: async () => session,
+      resolveContext: () => ({ source, errors: [], entry: 'Main', cycleTimeMs: 20, instanceName: 'INSTANCE0' }),
+    })
+
+    const map = parseDebugMap((await adapter.readDebugFile('/p', '')).content ?? '')
+    expect(map!.leaves.map((leaf) => [leaf.type, leaf.size])).toEqual([
+      ['BOOL', 1],
+      ['INT', 2],
+      ['DINT', 4],
+      ['REAL', 4],
+      ['TIME', 8],
+      ['STRING', 127],
+    ])
+  })
+
+  it('探针会话用完即销毁；connect 另建会话', async () => {
+    const probe = fakeSession()
+    const main = fakeSession()
+    const created: FakeSession[] = []
+    const adapter = createWebDebuggerAdapter({
+      createSession: async () => {
+        const session = created.length === 0 ? probe : main
+        created.push(session)
+        return session
+      },
+      resolveContext: () => CONTEXT,
+    })
+
+    await adapter.readDebugFile('/p', '')
+    expect(probe.destroyed).toBe(true)
+    expect(main.destroyed).toBe(false)
+
+    await adapter.connect()
+    expect(created).toHaveLength(2)
+    expect(main.destroyed).toBe(false)
+  })
+
+  it('坏源码（会话创建失败）→ success:false + 原因', async () => {
+    const adapter = createWebDebuggerAdapter({
+      createSession: async () => {
+        throw new Error('rbcpp: 解析失败 line 3')
+      },
+      resolveContext: () => CONTEXT,
+    })
+
+    const result = await adapter.readDebugFile('/p', '')
+    expect(result.success).toBe(false)
+    expect(result.error).toContain('rbcpp: 解析失败 line 3')
+  })
+
+  it('packed index 与 connect 索引表对拍：逐叶子读回的字节长度==leaf.size、值与快照一致', async () => {
+    const session = fakeSession([
+      ['B', 'true'],
+      ['I', '5'],
+      ['D', '70000'],
+      ['R', '1.5'],
+      ['T', 'T#100ms'],
+      ['S', "'hi'"],
+    ])
+    const { adapter } = makeAdapter(session, {
+      context: {
+        source: 'PROGRAM Main VAR B : BOOL; I : INT; D : DINT; R : REAL; T : TIME; S : STRING; END_VAR END_PROGRAM',
+        errors: [],
+        entry: 'Main',
+        cycleTimeMs: 20,
+        instanceName: 'INSTANCE0',
+      },
+    })
+
+    const map = parseDebugMap((await adapter.readDebugFile('/p', '')).content ?? '')!
+    await adapter.connect()
+
+    for (const leaf of map.leaves) {
+      const packed = packDebugAddr(leaf)
+      const result = await adapter.getVariablesList([packed])
+      expect(result.success).toBe(true)
+      expect(result.data!.length).toBe(leaf.size)
+    }
+
+    // 值抽查：BOOL 1、INT 5（2B LE）、STRING 'hi'（长度字节 + 内容）。
+    const bool = await adapter.getVariablesList([packDebugAddr(map.leaves[0])])
+    expect(bool.data).toEqual([1])
+    const int = await adapter.getVariablesList([packDebugAddr(map.leaves[1])])
+    expect(int.data!.slice(0, 2)).toEqual([5, 0])
+    const str = await adapter.getVariablesList([packDebugAddr(map.leaves[5])])
+    expect(str.data![0]).toBe(2)
+    expect(String.fromCharCode(...str.data!.slice(1, 3))).toBe('hi')
   })
 })
 
