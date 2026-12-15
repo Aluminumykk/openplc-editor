@@ -20,6 +20,12 @@
   --primary-light: #acacac; /* 品牌边框色（.box / border-brand-light 系列） */
 }
 
+/* 文档/社区外链入口（data-doc-entry）：指向 edge.autonomylogic.com，USCADA
+   暂不接；后续自有文档上 GitHub 静态托管后再替换恢复（见待办事项.md） */
+[data-doc-entry] {
+  display: none !important;
+}
+
 /* 标题栏单独保留 TIA 炭黑（用户实测 #1C1C1C，仅标题栏使用） */
 .oplc-titlebar-content {
   background-color: #1c1c1c;

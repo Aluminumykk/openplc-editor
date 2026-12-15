@@ -37,10 +37,10 @@ export const HelpMenu = () => {
       <MenuPrimitive.Trigger className={TRIGGER}>{i18n.t('menu:help.label')}</MenuPrimitive.Trigger>
       <MenuPrimitive.Portal>
         <MenuPrimitive.Content sideOffset={16} className={CONTENT}>
-          <MenuPrimitive.Item className={ITEM} onClick={handleOpenCommunitySupport}>
+          <MenuPrimitive.Item className={ITEM} onClick={handleOpenCommunitySupport} data-doc-entry>
             <span>{i18n.t('menu:help.submenu.communitySupport')}</span>
           </MenuPrimitive.Item>
-          <MenuPrimitive.Item className={ITEM} onClick={handleOpenDocumentation}>
+          <MenuPrimitive.Item className={ITEM} onClick={handleOpenDocumentation} data-doc-entry>
             <span>{i18n.t('menu:help.submenu.documentation')}</span>
           </MenuPrimitive.Item>
           {capabilities.hasAboutDialog && (

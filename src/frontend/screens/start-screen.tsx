@@ -152,7 +152,7 @@ const StartScreen = () => {
                 </PrimitiveDropdown.Item>
               </PrimitiveDropdown.Content>
             </PrimitiveDropdown.Root>
-            <MenuItem ghosted onClick={handleOpenDocumentation}>
+            <MenuItem ghosted onClick={handleOpenDocumentation} data-doc-entry>
               {/* `shrink-0`: this label is the longest in the menu, and a flex row squeezed the icon to zero width. */}
               <DocumentationIcon className='shrink-0' /> {i18n.t('start:menu.documentation')}
             </MenuItem>
