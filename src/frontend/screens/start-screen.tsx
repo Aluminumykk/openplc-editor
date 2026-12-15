@@ -146,6 +146,7 @@ const StartScreen = () => {
                 <PrimitiveDropdown.Item
                   disabled={!canOpenFromCloud}
                   onSelect={() => setOpenCloudOpen(true)}
+                  data-doc-entry
                   className='cursor-pointer select-none rounded px-3 py-2 outline-none hover:bg-neutral-50 focus:bg-neutral-100 data-[disabled]:cursor-default data-[disabled]:opacity-50 dark:hover:bg-neutral-800 dark:focus:bg-neutral-800'
                 >
                   {i18n.t('start:menu.openCloudProject')}
