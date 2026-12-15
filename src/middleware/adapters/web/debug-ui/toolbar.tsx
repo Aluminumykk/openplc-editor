@@ -225,18 +225,38 @@ export function DebugToolbar(): JSX.Element {
       </button>
       <span className={`wdb-strip-status wdb-strip-status-${statusKind}`} title={statusText} />
       {evalOpen ? (
-        <div className='wdb-eval-pop'>
-          <input
-            ref={evalInputRef}
-            type='text'
-            autoFocus
-            placeholder={t('debug.evaluatePlaceholder')}
-            disabled={!stopped}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') evaluate()
-            }}
-          />
-          {evalResult !== '' ? <div className='wdb-eval-result'>{evalResult}</div> : null}
+        <div
+          className='wdb-eval-overlay'
+          onMouseDown={(event) => {
+            // 点背板关闭（面板自身的mousedown不外泄）。
+            if (event.target === event.currentTarget) setEvalOpen(false)
+          }}
+        >
+          <div className='wdb-eval-pop'>
+            <div className='wdb-eval-head'>
+              <span className='wdb-eval-title'>{t('debug.evaluate')}</span>
+              <button
+                type='button'
+                className='wdb-eval-close'
+                title={t('debug.closeEval')}
+                onClick={() => setEvalOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+            <input
+              ref={evalInputRef}
+              type='text'
+              autoFocus
+              placeholder={t('debug.evaluatePlaceholder')}
+              disabled={!stopped}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') evaluate()
+                if (event.key === 'Escape') setEvalOpen(false)
+              }}
+            />
+            {evalResult !== '' ? <div className='wdb-eval-result'>{evalResult}</div> : null}
+          </div>
         </div>
       ) : null}
     </div>

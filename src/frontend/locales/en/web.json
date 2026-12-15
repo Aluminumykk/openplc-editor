@@ -13,6 +13,7 @@
     "stateIdle": "Ready",
     "breakpoints": "Breakpoints",
     "evaluate": "Evaluate expression",
+    "closeEval": "Close",
     "runtimeWasm": "PLC runtime: rbcpp WASM (real execution)",
     "runtimeMock": "PLC runtime: in-memory fallback (program not executed, debugging/breakpoints ineffective)"
   },
