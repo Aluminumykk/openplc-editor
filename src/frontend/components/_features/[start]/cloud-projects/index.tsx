@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react'
 
 import type { CloudProjectSummary } from '../../../../../middleware/shared/ports/project-port'
 import { useEdgeAccountPort, useProject } from '../../../../../middleware/shared/providers'
+import { i18n } from '../../../../locales/i18n'
 import { useOpenPLCStore } from '../../../../store'
 import { cn } from '../../../../utils/cn'
 import { File } from '../../../_atoms/file'
@@ -39,7 +40,7 @@ export const CloudProjectsNotice = ({ cloud, onSignedIn }: CloudProjectsNoticePr
         // `blue-500`, not `brand`: the brand token is a hex `var()` and Tailwind 3 can't apply an opacity modifier to it.
         <div className='flex w-full flex-col items-center gap-2 rounded-lg border border-blue-500/25 bg-blue-500/5 px-4 py-3 text-center'>
           <h3 className='font-caption text-sm font-semibold text-neutral-1000 dark:text-white'>
-            Sign in with your Autonomy Edge account
+            {i18n.t('workspace:startCloud.noticeTitle')}
           </h3>
           <div className='flex items-center gap-3'>
             <button
@@ -47,7 +48,7 @@ export const CloudProjectsNotice = ({ cloud, onSignedIn }: CloudProjectsNoticePr
               onClick={() => setSignInOpen(true)}
               className='cursor-pointer rounded-md bg-brand px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-brand-medium-dark'
             >
-              Sign in
+              {i18n.t('workspace:startCloud.signIn')}
             </button>
             {/* Opens Edge: signing up is an email round-trip, not something to do inline here. */}
             <a
@@ -56,13 +57,13 @@ export const CloudProjectsNotice = ({ cloud, onSignedIn }: CloudProjectsNoticePr
               rel='noreferrer'
               className='cursor-pointer text-sm font-medium text-brand hover:underline'
             >
-              Create an account
+              {i18n.t('workspace:startCloud.createAccount')}
             </a>
           </div>
         </div>
       ) : (
         <p className='max-w-xl text-base text-neutral-600 dark:text-neutral-400'>
-          Could not reach Autonomy Edge. Your local projects below are unaffected.
+          {i18n.t('workspace:startCloud.unreachableNotice')}
         </p>
       )}
 
@@ -94,7 +95,11 @@ export const CloudProjectCard = ({ summary }: { summary: CloudProjectSummary }) 
     // Refused here rather than on the way back: Edge now answers 403 to every
     // write on this project, so opening it would only lead to a save that fails.
     if (summary.locked) {
-      toast({ title: 'This project is locked.', description: LOCKED_REASON, variant: 'fail' })
+      toast({
+        title: i18n.t('workspace:startCloud.lockedTitle'),
+        description: i18n.t('workspace:startCloud.lockedReason'),
+        variant: 'fail',
+      })
 
       return
     }
@@ -108,14 +113,15 @@ export const CloudProjectCard = ({ summary }: { summary: CloudProjectSummary }) 
     }
 
     toast({
-      title: 'Cannot open the project.',
-      description: result.error?.description ?? `${summary.name} could not be opened.`,
+      title: i18n.t('workspace:startCloud.cannotOpenTitle'),
+      description:
+        result.error?.description ?? i18n.t('workspace:startCloud.couldNotOpen', { name: summary.name }),
       variant: 'fail',
     })
   }
 
   return (
-    <div className='relative' title={summary.locked ? LOCKED_TOOLTIP : undefined}>
+    <div className='relative' title={summary.locked ? i18n.t('workspace:startCloud.lockedTooltip') : undefined}>
       <File
         onClick={() => void openProject()}
         className={cn('overflow-hidden', summary.locked && 'opacity-50 grayscale')}
@@ -124,14 +130,14 @@ export const CloudProjectCard = ({ summary }: { summary: CloudProjectSummary }) 
         lastModified={new Date(summary.updatedAt).toLocaleString()}
       />
       <span
-        aria-label='Autonomy Edge project'
+        aria-label={i18n.t('workspace:startCloud.cloudProjectAria')}
         className='pointer-events-none absolute left-3 top-7 flex size-6 items-center text-white'
       >
         <Cloud className='size-4' />
       </span>
       {summary.locked ? (
         <span
-          aria-label={LOCKED_TOOLTIP}
+          aria-label={i18n.t('workspace:startCloud.lockedTooltip')}
           className='pointer-events-none absolute right-2 top-7 flex size-6 items-center justify-center rounded-md bg-neutral-900/80 text-white'
         >
           <Lock className='size-3.5' />

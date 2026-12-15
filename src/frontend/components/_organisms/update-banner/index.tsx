@@ -1,5 +1,6 @@
 import type { AppUpdateStatus } from '../../../../middleware/shared/ports/app-update-port'
 import { CloseIcon } from '../../../assets/icons/interface/Close'
+import { i18n } from '../../../locales/i18n'
 import { cn } from '../../../utils/cn'
 
 type ShownUpdate = Exclude<AppUpdateStatus, { state: 'none' }>
@@ -59,8 +60,8 @@ export function UpdateBanner({ update, onUpdate, onDismiss, className }: UpdateB
       <button
         type='button'
         onClick={onDismiss}
-        aria-label='Dismiss'
-        title='Hide until OpenPLC Editor is opened again'
+        aria-label={i18n.t('workspace:chrome.updateBanner.dismiss')}
+        title={i18n.t('workspace:chrome.updateBanner.title')}
         className='absolute right-2 flex h-5 w-5 items-center justify-center rounded-sm stroke-white hover:bg-brand-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white'
       >
         <CloseIcon className='h-3 w-3' />

@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-misused-promises */
 import * as Popover from '@radix-ui/react-popover'
-import { startCase } from 'lodash'
 import { Dispatch, ReactNode, SetStateAction, useState } from 'react'
 import { Controller, SubmitHandler, useForm } from 'react-hook-form'
 
@@ -12,6 +11,7 @@ import { ArrowIcon } from '../../../../../assets/icons/interface/Arrow'
 import { DatatypeDerivationSources } from '../../../../../data/sources/data-type'
 import { CreatePouSources, PouLanguageSources } from '../../../../../data/sources/POU'
 import { useModbusMasterProfile } from '../../../../../hooks/use-modbus-master-profile'
+import { i18n } from '../../../../../locales/i18n'
 import { useOpenPLCStore } from '../../../../../store'
 import { cn } from '../../../../../utils/cn'
 import {
@@ -58,11 +58,18 @@ type CreateHmiFormProps = {
   name: string
 }
 
-/** Labels startCase would spell wrong. */
-const TARGET_LABELS: Partial<Record<ElementCardProps['target'], string>> = {
-  'hmi-screen': 'HMI Screen',
-  'hmi-widget': 'HMI Widget',
-}
+/** 目标类型显示名（key 均指向 workspace:createElement.labels.*）。 */
+const TARGET_LABEL_KEYS = {
+  function: 'workspace:createElement.labels.function',
+  'function-block': 'workspace:createElement.labels.functionBlock',
+  program: 'workspace:createElement.labels.program',
+  'data-type': 'workspace:createElement.labels.dataType',
+  'global-variable-list': 'workspace:createElement.labels.globalVariableList',
+  server: 'workspace:createElement.labels.server',
+  'remote-device': 'workspace:createElement.labels.remoteDevice',
+  'hmi-screen': 'workspace:createElement.labels.hmiScreen',
+  'hmi-widget': 'workspace:createElement.labels.hmiWidget',
+} as const
 
 type CreateServerFormProps = {
   name: string
@@ -175,7 +182,9 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
   } = useOpenPLCStore()
   const deviceBoard = useOpenPLCStore((state) => state.deviceDefinitions.configuration.deviceBoard)
   const isLibrary = useOpenPLCStore((state) => isLibraryProject(state.project.meta))
-  const label = isLibrary && target === 'hmi-widget' ? 'Widget' : (TARGET_LABELS[target] ?? startCase(target))
+  const label = i18n.t(
+    isLibrary && target === 'hmi-widget' ? 'workspace:createElement.labels.widget' : TARGET_LABEL_KEYS[target],
+  )
   const [isOpen, setIsOpen] = useState(false)
 
   const currentBoardInfo = availableBoards.get(deviceBoard)
@@ -222,13 +231,17 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
         message: pouWasCreated.message,
       })
       toast({
-        title: 'Invalid Pou',
-        description: pouWasCreated.message ?? "You can't create a Pou with this name.",
+        title: i18n.t('workspace:createElement.toastInvalidPou'),
+        description: pouWasCreated.message ?? i18n.t('workspace:createElement.toastInvalidPouDesc'),
         variant: 'fail',
       })
       return
     }
-    toast({ title: 'Pou created successfully', description: 'The POU has been created', variant: 'default' })
+    toast({
+      title: i18n.t('workspace:createElement.toastPouCreated'),
+      description: i18n.t('workspace:createElement.toastPouCreatedDesc'),
+      variant: 'default',
+    })
     closeContainer((prev) => !prev)
     setIsOpen(false)
   }
@@ -242,15 +255,15 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
       // for a list that isn't there.
       globalVariableListSetError('name', { type: 'already-exists', message: created.message })
       toast({
-        title: 'Invalid global variable list',
-        description: created.message ?? "You can't create a global variable list with this name.",
+        title: i18n.t('workspace:createElement.toastInvalidGvl'),
+        description: created.message ?? i18n.t('workspace:createElement.toastInvalidGvlDesc'),
         variant: 'fail',
       })
       return
     }
     toast({
-      title: 'Global variable list created',
-      description: `${data.name} has been created`,
+      title: i18n.t('workspace:createElement.toastGvlCreated'),
+      description: i18n.t('workspace:createElement.toastGvlCreatedDesc', { name: data.name }),
       variant: 'default',
     })
     closeContainer((prev) => !prev)
@@ -263,8 +276,11 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
     if (!created.ok) {
       hmiSetError('name', { type: 'already-exists', message: created.message })
       toast({
-        title: kind === 'screen' ? 'Screen not created' : 'Widget block not created',
-        description: created.message ?? "You can't use this name.",
+        title:
+          kind === 'screen'
+            ? i18n.t('workspace:createElement.toastScreenNotCreated')
+            : i18n.t('workspace:createElement.toastWidgetNotCreated'),
+        description: created.message ?? i18n.t('workspace:createElement.toastNameNotUsable'),
         variant: 'fail',
       })
       return
@@ -288,8 +304,8 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
       // with nothing created and nothing said.
       datatypeSetError('name', { type: 'already-exists', message: created.message })
       toast({
-        title: 'Invalid data type',
-        description: created.message ?? "You can't create a data type with this name.",
+        title: i18n.t('workspace:createElement.toastInvalidDataType'),
+        description: created.message ?? i18n.t('workspace:createElement.toastInvalidDataTypeDesc'),
         variant: 'fail',
       })
       return
@@ -303,13 +319,17 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
     if (!result.ok) {
       serverSetError('name', { type: 'already-exists', message: result.message })
       toast({
-        title: 'Server not created',
-        description: result.message ?? "You can't create a server with this name.",
+        title: i18n.t('workspace:createElement.toastServerNotCreated'),
+        description: result.message ?? i18n.t('workspace:createElement.toastServerNotCreatedDesc'),
         variant: 'fail',
       })
       return
     }
-    toast({ title: 'Server created successfully', description: 'The server has been created', variant: 'default' })
+    toast({
+      title: i18n.t('workspace:createElement.toastServerCreated'),
+      description: i18n.t('workspace:createElement.toastServerCreatedDesc'),
+      variant: 'default',
+    })
     closeContainer((prev) => !prev)
     setIsOpen(false)
   }
@@ -319,15 +339,15 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
     if (!result.ok) {
       remoteDeviceSetError('name', { type: 'already-exists', message: result.message })
       toast({
-        title: 'Remote device not created',
-        description: result.message ?? "You can't create a remote device with this name.",
+        title: i18n.t('workspace:createElement.toastRemoteDeviceNotCreated'),
+        description: result.message ?? i18n.t('workspace:createElement.toastRemoteDeviceNotCreatedDesc'),
         variant: 'fail',
       })
       return
     }
     toast({
-      title: 'Remote device created successfully',
-      description: 'The remote device has been created',
+      title: i18n.t('workspace:createElement.toastRemoteDeviceCreated'),
+      description: i18n.t('workspace:createElement.toastRemoteDeviceCreatedDesc'),
       variant: 'default',
     })
     closeContainer((prev) => !prev)
@@ -372,7 +392,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                   <div className='flex w-full select-none items-center gap-2'>
                     {CreatePouSources[target]}
                     <p className='my-[2px] flex-1 text-start font-caption text-xs font-normal text-neutral-1000 dark:text-neutral-300'>
-                      {startCase(target)}
+                      {i18n.t(TARGET_LABEL_KEYS[target])}
                     </p>
                   </div>
                   <div className='h-[1px] w-full bg-neutral-200 dark:!bg-neutral-850' />
@@ -388,7 +408,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                         htmlFor='data-type-name'
                         className='flex-1 text-start font-caption text-xs font-normal text-neutral-1000 dark:text-neutral-300'
                       >
-                        Data type name:
+                        {i18n.t('workspace:createElement.dataTypeNameLabel')}
                         {datatypeErrors.name?.type === 'required' && <span className='text-red-500'>*</span>}
                       </label>
                       <InputWithRef
@@ -398,19 +418,19 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                         })}
                         id='data-type-name'
                         type='text'
-                        placeholder='Data type name'
+                        placeholder={i18n.t('workspace:createElement.dataTypeNamePlaceholder')}
                         className='mb-1 mt-[6px] h-[30px] w-full rounded-md border border-neutral-100 bg-white px-2 py-2 text-cp-sm font-medium text-neutral-850 outline-none dark:border-brand-medium-dark dark:bg-neutral-950 dark:text-neutral-300'
                       />
                       {datatypeErrors.name?.type === 'already-exists' && (
                         <span className='flex-1 text-start font-caption text-cp-xs font-normal text-red-500 opacity-65'>
                           {/* The store's reason when it gave one — it names the POU or list
                               actually in the way, which the generic wording cannot. */}
-                          * {datatypeErrors.name.message ?? 'data type name already exists'}
+                          * {datatypeErrors.name.message ?? i18n.t('workspace:createElement.nameAlreadyExists')}
                         </span>
                       )}
                       {!datatypeErrors.name && (
                         <span className='flex-1 text-start font-caption text-cp-xs font-normal text-neutral-1000 opacity-65 dark:text-neutral-300'>
-                          ** Name must follow CamelCase, PascalCase, or snake_case
+                          {i18n.t('workspace:createElement.camelHint')}
                         </span>
                       )}
                     </div>
@@ -420,7 +440,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                         htmlFor='data-type-language'
                         className='my-[2px] flex-1 text-start font-caption text-xs font-normal text-neutral-1000 dark:text-neutral-300'
                       >
-                        Derivation:
+                        {i18n.t('workspace:createElement.derivationLabel')}
                         {datatypeErrors.derivation && <span className='text-red-500'>*</span>}
                       </label>
                       <Controller
@@ -433,7 +453,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                               <SelectTrigger
                                 withIndicator
                                 aria-label='data-type-derivation'
-                                placeholder='Select a derivation'
+                                placeholder={i18n.t('workspace:createElement.derivationPlaceholder')}
                                 className='flex h-[30px] w-full items-center justify-between gap-1 rounded-md border border-neutral-100 bg-white px-2 py-1 font-caption text-cp-sm font-medium text-neutral-850 outline-none dark:border-brand-medium-dark dark:bg-neutral-950 dark:text-neutral-300'
                               />
                               <SelectContent
@@ -470,7 +490,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                           className='h-7 w-[88px] rounded-md bg-neutral-100 font-caption text-cp-sm font-medium  !text-neutral-1000 hover:bg-neutral-200 dark:bg-white dark:hover:bg-neutral-100'
                           onClick={handleCancelCreateElement}
                         >
-                          Cancel
+                          {i18n.t('workspace:createElement.cancel')}
                         </button>
                       </Popover.Close>
                       <button
@@ -479,7 +499,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                           'h-7 w-[88px] rounded-md bg-brand font-caption text-cp-sm font-medium !text-white hover:bg-brand-medium-dark focus:bg-brand-medium',
                         )}
                       >
-                        Create
+                        {i18n.t('workspace:createElement.create')}
                       </button>
                     </div>
                   </form>
@@ -507,7 +527,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                         htmlFor='hmi-name'
                         className='flex-1 text-start font-caption text-xs font-normal text-neutral-1000 dark:text-neutral-300'
                       >
-                        Name:
+                        {i18n.t('workspace:createElement.nameLabel')}
                         {hmiErrors.name?.type === 'required' && <span className='text-red-500'>*</span>}
                       </label>
                       <InputWithRef
@@ -519,7 +539,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                       />
                       {hmiErrors.name?.type === 'already-exists' && (
                         <span className='flex-1 text-start font-caption text-cp-xs font-normal text-red-500 opacity-65'>
-                          * {hmiErrors.name.message ?? 'this name is taken'}
+                          * {hmiErrors.name.message ?? i18n.t('workspace:createElement.nameTaken')}
                         </span>
                       )}
                     </div>
@@ -530,14 +550,14 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                           className='h-7 w-[88px] rounded-md bg-neutral-100 font-caption text-cp-sm font-medium  !text-neutral-1000 hover:bg-neutral-200 dark:bg-white dark:hover:bg-neutral-100'
                           onClick={handleCancelCreateElement}
                         >
-                          Cancel
+                          {i18n.t('workspace:createElement.cancel')}
                         </button>
                       </Popover.Close>
                       <button
                         type='submit'
                         className='h-7 w-[88px] rounded-md bg-brand font-caption text-cp-sm font-medium !text-white hover:bg-brand-medium-dark focus:bg-brand-medium'
                       >
-                        Create
+                        {i18n.t('workspace:createElement.create')}
                       </button>
                     </div>
                   </form>
@@ -552,7 +572,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                   <div className='flex w-full select-none items-center gap-2'>
                     {CreatePouSources[target]}
                     <p className='my-[2px] flex-1 text-start font-caption text-xs font-normal text-neutral-1000 dark:text-neutral-300'>
-                      Global Variable List
+                      {i18n.t('workspace:createElement.labels.globalVariableList')}
                     </p>
                   </div>
                   <div className='h-[1px] w-full bg-neutral-200 dark:!bg-neutral-850' />
@@ -568,7 +588,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                         htmlFor='global-variable-list-name'
                         className='flex-1 text-start font-caption text-xs font-normal text-neutral-1000 dark:text-neutral-300'
                       >
-                        Name:
+                        {i18n.t('workspace:createElement.nameLabel')}
                         {globalVariableListErrors.name?.type === 'required' && <span className='text-red-500'>*</span>}
                       </label>
                       <InputWithRef
@@ -584,11 +604,11 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                               actually in the way, which the generic wording cannot. */}
                           *{' '}
                           {globalVariableListErrors.name.message ??
-                            'a global variable list with this name already exists'}
+                            i18n.t('workspace:createElement.gvlAlreadyExists')}
                         </span>
                       ) : (
                         <span className='flex-1 text-start font-caption text-cp-xs font-normal text-neutral-1000 opacity-65 dark:text-neutral-300'>
-                          ** Variables in it are read as {'<name>'}.variable
+                          {i18n.t('workspace:createElement.gvlHint', { name: '<name>' })}
                         </span>
                       )}
                     </div>
@@ -599,7 +619,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                           className='h-7 w-[88px] rounded-md bg-neutral-100 font-caption text-cp-sm font-medium  !text-neutral-1000 hover:bg-neutral-200 dark:bg-white dark:hover:bg-neutral-100'
                           onClick={handleCancelCreateElement}
                         >
-                          Cancel
+                          {i18n.t('workspace:createElement.cancel')}
                         </button>
                       </Popover.Close>
                       <button
@@ -608,7 +628,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                           'h-7 w-[88px] rounded-md bg-brand font-caption text-cp-sm font-medium !text-white hover:bg-brand-medium-dark focus:bg-brand-medium',
                         )}
                       >
-                        Create
+                        {i18n.t('workspace:createElement.create')}
                       </button>
                     </div>
                   </form>
@@ -620,7 +640,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                   <div className='flex w-full select-none items-center gap-2'>
                     {CreatePouSources[target]}
                     <p className='my-[2px] flex-1 text-start font-caption text-xs font-normal text-neutral-1000 dark:text-neutral-300'>
-                      {startCase(target)}
+                      {i18n.t(TARGET_LABEL_KEYS[target])}
                     </p>
                   </div>
                   <div className='h-[1px] w-full bg-neutral-200 dark:!bg-neutral-850' />
@@ -628,10 +648,10 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                 {!(isRuntimeV4 || isSimulator || targetServesModbus) ? (
                   <div className='flex flex-col gap-2 py-2'>
                     <p className='text-sm text-neutral-700 dark:text-neutral-300'>
-                      Server configuration is only available for OpenPLC Runtime v4 targets.
+                      {i18n.t('workspace:createElement.serverOnlyV4')}
                     </p>
                     <p className='text-xs text-neutral-500 dark:text-neutral-400'>
-                      Please select OpenPLC Runtime v4 in the Device Configuration to enable this feature.
+                      {i18n.t('workspace:createElement.serverSelectV4')}
                     </p>
                   </div>
                 ) : (
@@ -646,7 +666,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                           htmlFor='server-name'
                           className='flex-1 text-start font-caption text-xs font-normal text-neutral-1000 dark:text-neutral-300'
                         >
-                          Server name:
+                          {i18n.t('workspace:createElement.serverNameLabel')}
                           {serverErrors.name?.type === 'required' && <span className='text-red-500'>*</span>}
                         </label>
                         <InputWithRef
@@ -656,16 +676,17 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                           })}
                           id='server-name'
                           type='text'
-                          placeholder='Server name'
+                          placeholder={i18n.t('workspace:createElement.serverNamePlaceholder')}
                           className='mb-1 mt-[6px] h-[30px] w-full rounded-md border border-neutral-100 bg-white px-2 py-2 text-cp-sm font-medium text-neutral-850 outline-none dark:border-brand-medium-dark dark:bg-neutral-950 dark:text-neutral-300'
                         />
                         {serverErrors.name?.type === 'already-exists' && (
                           <span className='flex-1 text-start font-caption text-cp-xs font-normal text-red-500 opacity-65'>
-                            * {serverErrors.name.message ?? 'Server name already exists or protocol already in use'}
+                            *{' '}
+                            {serverErrors.name.message ?? i18n.t('workspace:createElement.serverNameExists')}
                           </span>
                         )}
                         <span className='flex-1 text-start font-caption text-cp-xs font-normal text-neutral-1000 opacity-65 dark:text-neutral-300'>
-                          ** Name must be at least 3 characters
+                          {i18n.t('workspace:createElement.minNameLength')}
                         </span>
                       </div>
                       <div id='server-protocol-form-container' className='flex w-full flex-col gap-[6px] '>
@@ -674,7 +695,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                           htmlFor='server-protocol'
                           className='my-[2px] flex-1 text-start font-caption text-xs font-normal text-neutral-1000 dark:text-neutral-300'
                         >
-                          Protocol:
+                          {i18n.t('workspace:createElement.protocolLabel')}
                           {serverErrors.protocol && <span className='text-red-500'>*</span>}
                         </label>
                         <Controller
@@ -687,7 +708,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                                 <SelectTrigger
                                   withIndicator
                                   aria-label='server-protocol'
-                                  placeholder='Select a protocol'
+                                  placeholder={i18n.t('workspace:createElement.protocolPlaceholder')}
                                   className='flex h-[30px] w-full items-center justify-between gap-1 rounded-md border border-neutral-100 bg-white px-2 py-1 font-caption text-cp-sm font-medium text-neutral-850 outline-none dark:border-brand-medium-dark dark:bg-neutral-950 dark:text-neutral-300'
                                 />
                                 <SelectContent
@@ -730,7 +751,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                             className='h-7 w-[88px] rounded-md bg-neutral-100 font-caption text-cp-sm font-medium  !text-neutral-1000 hover:bg-neutral-200 dark:bg-white dark:hover:bg-neutral-100'
                             onClick={handleCancelCreateElement}
                           >
-                            Cancel
+                            {i18n.t('workspace:createElement.cancel')}
                           </button>
                         </Popover.Close>
                         <button
@@ -739,7 +760,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                             'h-7 w-[88px] rounded-md bg-brand font-caption text-cp-sm font-medium !text-white hover:bg-brand-medium-dark focus:bg-brand-medium',
                           )}
                         >
-                          Create
+                          {i18n.t('workspace:createElement.create')}
                         </button>
                       </div>
                     </form>
@@ -755,7 +776,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                   <div className='flex w-full select-none items-center gap-2'>
                     {CreatePouSources[target]}
                     <p className='my-[2px] flex-1 text-start font-caption text-xs font-normal text-neutral-1000 dark:text-neutral-300'>
-                      Remote Device
+                      {i18n.t('workspace:createElement.labels.remoteDevice')}
                     </p>
                   </div>
                   <div className='h-[1px] w-full bg-neutral-200 dark:!bg-neutral-850' />
@@ -766,7 +787,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                       data-testid='remote-device-unavailable'
                       className='text-sm text-neutral-700 dark:text-neutral-300'
                     >
-                      Remote devices are not available on the current target.
+                      {i18n.t('workspace:createElement.remoteDeviceUnavailable')}
                     </p>
                   </div>
                 ) : (
@@ -781,7 +802,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                           htmlFor='remote-device-name'
                           className='flex-1 text-start font-caption text-xs font-normal text-neutral-1000 dark:text-neutral-300'
                         >
-                          Device name:
+                          {i18n.t('workspace:createElement.deviceNameLabel')}
                           {remoteDeviceErrors.name?.type === 'required' && <span className='text-red-500'>*</span>}
                         </label>
                         <InputWithRef
@@ -791,16 +812,16 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                           })}
                           id='remote-device-name'
                           type='text'
-                          placeholder='Device name'
+                          placeholder={i18n.t('workspace:createElement.deviceNamePlaceholder')}
                           className='mb-1 mt-[6px] h-[30px] w-full rounded-md border border-neutral-100 bg-white px-2 py-2 text-cp-sm font-medium text-neutral-850 outline-none dark:border-brand-medium-dark dark:bg-neutral-950 dark:text-neutral-300'
                         />
                         {remoteDeviceErrors.name?.type === 'already-exists' && (
                           <span className='flex-1 text-start font-caption text-cp-xs font-normal text-red-500 opacity-65'>
-                            * {remoteDeviceErrors.name.message ?? 'Device name already exists'}
+                            * {remoteDeviceErrors.name.message ?? i18n.t('workspace:createElement.deviceNameExists')}
                           </span>
                         )}
                         <span className='flex-1 text-start font-caption text-cp-xs font-normal text-neutral-1000 opacity-65 dark:text-neutral-300'>
-                          ** Name must be at least 3 characters
+                          {i18n.t('workspace:createElement.minNameLength')}
                         </span>
                       </div>
                       <div id='remote-device-protocol-form-container' className='flex w-full flex-col gap-[6px] '>
@@ -809,7 +830,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                           htmlFor='remote-device-protocol'
                           className='my-[2px] flex-1 text-start font-caption text-xs font-normal text-neutral-1000 dark:text-neutral-300'
                         >
-                          Protocol:
+                          {i18n.t('workspace:createElement.protocolLabel')}
                           {remoteDeviceErrors.protocol && <span className='text-red-500'>*</span>}
                         </label>
                         <Controller
@@ -822,7 +843,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                                 <SelectTrigger
                                   withIndicator
                                   aria-label='remote-device-protocol'
-                                  placeholder='Select a protocol'
+                                  placeholder={i18n.t('workspace:createElement.protocolPlaceholder')}
                                   className='flex h-[30px] w-full items-center justify-between gap-1 rounded-md border border-neutral-100 bg-white px-2 py-1 font-caption text-cp-sm font-medium text-neutral-850 outline-none dark:border-brand-medium-dark dark:bg-neutral-950 dark:text-neutral-300'
                                 />
                                 <SelectContent
@@ -865,7 +886,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                             className='h-7 w-[88px] rounded-md bg-neutral-100 font-caption text-cp-sm font-medium  !text-neutral-1000 hover:bg-neutral-200 dark:bg-white dark:hover:bg-neutral-100'
                             onClick={handleCancelCreateElement}
                           >
-                            Cancel
+                            {i18n.t('workspace:createElement.cancel')}
                           </button>
                         </Popover.Close>
                         <button
@@ -874,7 +895,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                             'h-7 w-[88px] rounded-md bg-brand font-caption text-cp-sm font-medium !text-white hover:bg-brand-medium-dark focus:bg-brand-medium',
                           )}
                         >
-                          Create
+                          {i18n.t('workspace:createElement.create')}
                         </button>
                       </div>
                     </form>
@@ -887,7 +908,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                   <div className='flex w-full select-none items-center gap-2'>
                     {CreatePouSources[target]}
                     <p className='my-[2px] flex-1 text-start font-caption text-xs font-normal text-neutral-1000 dark:text-neutral-300'>
-                      {startCase(target)}
+                      {i18n.t(TARGET_LABEL_KEYS[target])}
                     </p>
                   </div>
                   <div className='h-[1px] w-full bg-neutral-200 dark:!bg-neutral-850' />
@@ -904,22 +925,22 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                         htmlFor='pou-name'
                         className='flex-1 text-start font-caption text-xs font-normal text-neutral-1000 dark:text-neutral-300'
                       >
-                        POU name:
+                        {i18n.t('workspace:createElement.pouNameLabel')}
                         {pouErrors.name?.type === 'required' && <span className='text-red-500'>*</span>}
                       </label>
                       <InputWithRef
                         {...pouRegister('name', {
-                          required: 'Name is required',
+                          required: i18n.t('workspace:createElement.nameRequired'),
                           validate: validatePouOrDataTypeName,
                         })}
                         id='pou-name'
                         type='text'
-                        placeholder='POU name'
+                        placeholder={i18n.t('workspace:createElement.pouNamePlaceholder')}
                         className='mb-1 mt-[6px] h-[30px] w-full rounded-md border border-neutral-100 bg-white px-2 py-2 text-cp-sm font-medium text-neutral-850 outline-none dark:border-brand-medium-dark dark:bg-neutral-950 dark:text-neutral-300'
                       />
                       {pouErrors.name?.type === 'already-exists' && (
                         <span className='flex-1 text-start font-caption text-cp-xs font-normal text-red-500 opacity-65'>
-                          * {pouErrors.name.message ?? 'POU name already exists'}
+                          * {pouErrors.name.message ?? i18n.t('workspace:createElement.pouNameExists')}
                         </span>
                       )}
                       {pouErrors.name?.type === 'validate' && (
@@ -934,7 +955,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                       )}
                       {!pouErrors.name && (
                         <span className='flex-1 text-start font-caption text-cp-xs font-normal text-neutral-1000 opacity-65 dark:text-neutral-300'>
-                          ** Name must follow CamelCase, PascalCase, or snake_case
+                          {i18n.t('workspace:createElement.camelHint')}
                         </span>
                       )}
                     </div>
@@ -944,7 +965,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                         htmlFor='pou-language'
                         className='my-[2px] flex-1 text-start font-caption text-xs font-normal text-neutral-1000 dark:text-neutral-300'
                       >
-                        Language:
+                        {i18n.t('workspace:createElement.languageLabel')}
                         {pouErrors.language && <span className='text-red-500'>*</span>}
                       </label>
                       <Controller
@@ -957,7 +978,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                               <SelectTrigger
                                 withIndicator
                                 aria-label='pou-language'
-                                placeholder='Select a language'
+                                placeholder={i18n.t('workspace:createElement.languagePlaceholder')}
                                 className='flex h-[30px] w-full items-center justify-between gap-1 rounded-md border border-neutral-100 bg-white px-2 py-1 font-caption text-cp-sm font-medium text-neutral-850 outline-none dark:border-brand-medium-dark dark:bg-neutral-950 dark:text-neutral-300'
                               />
                               <SelectContent
@@ -1006,7 +1027,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                           className='h-7 w-[88px] rounded-md bg-neutral-100 font-caption text-cp-sm font-medium  !text-neutral-1000 hover:bg-neutral-200 dark:bg-white dark:hover:bg-neutral-100'
                           onClick={handleCancelCreateElement}
                         >
-                          Cancel
+                          {i18n.t('workspace:createElement.cancel')}
                         </button>
                       </Popover.Close>
                       <button
@@ -1015,7 +1036,7 @@ const ElementCard = (props: ElementCardProps): ReactNode => {
                           'h-7 w-[88px] rounded-md bg-brand font-caption text-cp-sm font-medium !text-white hover:bg-brand-medium-dark focus:bg-brand-medium',
                         )}
                       >
-                        Create
+                        {i18n.t('workspace:createElement.create')}
                       </button>
                     </div>
                   </form>

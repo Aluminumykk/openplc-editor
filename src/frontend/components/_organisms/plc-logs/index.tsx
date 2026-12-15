@@ -3,6 +3,7 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 
 import { isV4Logs, RuntimeLogEntry, RuntimeLogLevel } from '../../../../middleware/shared/ports'
 import { engineeringActionRefusal } from '../../../../middleware/shared/utils/runtime-users/roles'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import formatTimestamp from '../../../utils/format-timestamp'
 import { newUuid } from '../../../utils/new-uuid'
@@ -119,7 +120,7 @@ const PlcLogs = memo(() => {
   return (
     <div
       ref={containerRef}
-      aria-label='PLC Logs'
+      aria-label={i18n.t('workspace:chrome.plcLogs')}
       className='relative h-full w-full select-text overflow-auto text-cp-base font-semibold text-brand-dark focus:outline-none dark:text-neutral-50'
     >
       {logsRefusal !== null && (

@@ -15,6 +15,7 @@ import * as Popover from '@radix-ui/react-popover'
 import { MinusIcon } from '@root/frontend/assets/icons/interface/Minus'
 import { PlusIcon } from '@root/frontend/assets/icons/interface/Plus'
 import { useIsEditingLocked } from '@root/frontend/hooks/use-editing-lock'
+import { i18n } from '@root/frontend/locales/i18n'
 import { useOpenPLCStore } from '@root/frontend/store'
 import { buildLibraryTree, type LibraryTreeNode } from '@root/frontend/utils/library-tree'
 import type { InstalledLibrary, SystemLibrary } from '@root/middleware/shared/ports/library-types'
@@ -58,7 +59,7 @@ const SystemLibrariesTab = ({ installed, onRefresh }: SystemLibrariesTabProps) =
     } else if (!result.success) {
       openModal('debugger-message', {
         type: 'error',
-        title: 'Library install failed',
+        title: i18n.t('workspace:libraryManager.system.installFailed'),
         message: result.error,
         buttons: ['OK'],
         onResponse: () => {},
@@ -81,8 +82,8 @@ const SystemLibrariesTab = ({ installed, onRefresh }: SystemLibrariesTabProps) =
     } else {
       openModal('debugger-message', {
         type: 'error',
-        title: 'Uninstall failed',
-        message: result.error ?? 'Unknown error',
+        title: i18n.t('workspace:libraryManager.system.uninstallFailed'),
+        message: result.error ?? i18n.t('workspace:libraryManager.system.unknownError'),
         buttons: ['OK'],
         onResponse: () => {},
       })
@@ -98,13 +99,15 @@ const SystemLibrariesTab = ({ installed, onRefresh }: SystemLibrariesTabProps) =
       {/* Left pane — pool list */}
       <div className='flex w-1/2 min-w-[325px] flex-col gap-4 overflow-y-auto pr-4'>
         <div className='flex items-center justify-between'>
-          <h3 className='select-none text-base font-medium text-neutral-950 dark:text-white'>Installed Libraries</h3>
+          <h3 className='select-none text-base font-medium text-neutral-950 dark:text-white'>
+            {i18n.t('workspace:libraryManager.system.installed')}
+          </h3>
           <div className='flex gap-1'>
             <Popover.Root open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
               <Popover.Trigger asChild>
                 <button
                   type='button'
-                  aria-label='Add library'
+                  aria-label={i18n.t('workspace:libraryManager.system.addLibrary')}
                   disabled={isEditingLocked}
                   className='rounded-md p-1 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-neutral-900'
                 >
@@ -123,7 +126,7 @@ const SystemLibrariesTab = ({ installed, onRefresh }: SystemLibrariesTabProps) =
                     disabled={isEditingLocked}
                     className='flex w-full items-center rounded-md px-3 py-2 text-left font-caption text-cp-sm font-medium text-neutral-850 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-850'
                   >
-                    Add from file...
+                    {i18n.t('workspace:libraryManager.system.addFromFile')}
                   </button>
                   <button
                     type='button'
@@ -131,7 +134,7 @@ const SystemLibrariesTab = ({ installed, onRefresh }: SystemLibrariesTabProps) =
                     disabled={isEditingLocked}
                     className='flex w-full items-center rounded-md px-3 py-2 text-left font-caption text-cp-sm font-medium text-neutral-850 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-850'
                   >
-                    Add from catalog...
+                    {i18n.t('workspace:libraryManager.system.addFromCatalog')}
                   </button>
                 </Popover.Content>
               </Popover.Portal>
@@ -139,13 +142,13 @@ const SystemLibrariesTab = ({ installed, onRefresh }: SystemLibrariesTabProps) =
 
             <button
               type='button'
-              aria-label='Uninstall library'
+              aria-label={i18n.t('workspace:libraryManager.system.uninstallLibrary')}
               onClick={() => void handleUninstall()}
               disabled={!canUninstall || isEditingLocked}
               title={
                 selectedRow?.bundled
-                  ? 'Bundled libraries ship with strucpp and cannot be uninstalled'
-                  : 'Uninstall selected library'
+                  ? i18n.t('workspace:libraryManager.system.bundledCantUninstall')
+                  : i18n.t('workspace:libraryManager.system.uninstallSelected')
               }
               className='rounded-md p-1 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-neutral-900'
             >
@@ -157,7 +160,7 @@ const SystemLibrariesTab = ({ installed, onRefresh }: SystemLibrariesTabProps) =
         <div className='flex flex-col overflow-y-auto rounded-md border border-neutral-200 dark:border-neutral-700'>
           {installed.length === 0 ? (
             <div className='flex items-center justify-center p-8 text-sm text-neutral-500 dark:text-neutral-400'>
-              No libraries installed. Click + to add a library.
+              {i18n.t('workspace:libraryManager.system.noneInstalled')}
             </div>
           ) : (
             installed.map((lib) => (
@@ -179,12 +182,16 @@ const SystemLibrariesTab = ({ installed, onRefresh }: SystemLibrariesTabProps) =
                   </span>
                   <span className='text-[11px] text-neutral-500 dark:text-neutral-400'>
                     v{lib.version}
-                    {lib.bundled ? ' · bundled' : lib.origin === 'codesys' ? ' · CODESYS import' : ''}
+                    {lib.bundled
+                      ? i18n.t('workspace:libraryManager.system.bundledSuffix')
+                      : lib.origin === 'codesys'
+                        ? i18n.t('workspace:libraryManager.system.codesysSuffix')
+                        : ''}
                   </span>
                 </div>
                 {lib.bundled && (
                   <span className='bg-brand/15 rounded-full px-2 py-0.5 text-[10px] font-medium text-brand-medium dark:text-brand-light'>
-                    bundled
+                    {i18n.t('workspace:libraryManager.system.bundledBadge')}
                   </span>
                 )}
               </button>
@@ -203,30 +210,42 @@ const SystemLibrariesTab = ({ installed, onRefresh }: SystemLibrariesTabProps) =
               {selectedRow.displayName ?? selectedRow.name}
             </h3>
             <div className='flex flex-col gap-3'>
-              <DetailRow label='Identifier' value={selectedRow.name} />
-              <DetailRow label='Version' value={selectedRow.version} />
+              <DetailRow label={i18n.t('workspace:libraryManager.system.detailIdentifier')} value={selectedRow.name} />
+              <DetailRow label={i18n.t('workspace:libraryManager.system.detailVersion')} value={selectedRow.version} />
               <DetailRow
-                label='Source'
+                label={i18n.t('workspace:libraryManager.system.detailSource')}
                 value={
                   selectedRow.bundled
-                    ? 'Bundled with strucpp'
+                    ? i18n.t('workspace:libraryManager.system.sourceBundled')
                     : selectedRow.origin === 'codesys'
-                      ? 'CODESYS import (.lib / .library)'
-                      : 'STruC++ archive (.stlib)'
+                      ? i18n.t('workspace:libraryManager.system.sourceCodesys')
+                      : i18n.t('workspace:libraryManager.system.sourceStlib')
                 }
               />
               {selectedRow.installedAt && (
-                <DetailRow label='Installed' value={new Date(selectedRow.installedAt).toLocaleString()} />
+                <DetailRow
+                  label={i18n.t('workspace:libraryManager.system.detailInstalled')}
+                  value={new Date(selectedRow.installedAt).toLocaleString()}
+                />
               )}
-              {selectedRow.author && <DetailRow label='Author' value={selectedRow.author} />}
-              {selectedRow.description && <DetailRow label='Description' value={selectedRow.description} />}
-              {selectedRow.warning && <DetailRow label='Warning' value={selectedRow.warning} />}
+              {selectedRow.author && (
+                <DetailRow label={i18n.t('workspace:libraryManager.system.detailAuthor')} value={selectedRow.author} />
+              )}
+              {selectedRow.description && (
+                <DetailRow
+                  label={i18n.t('workspace:libraryManager.system.detailDescription')}
+                  value={selectedRow.description}
+                />
+              )}
+              {selectedRow.warning && (
+                <DetailRow label={i18n.t('workspace:libraryManager.system.detailWarning')} value={selectedRow.warning} />
+              )}
             </div>
             {selectedArchive && <PouTreePreview library={selectedArchive} />}
           </>
         ) : (
           <div className='flex h-full items-center justify-center text-sm text-neutral-500 dark:text-neutral-400'>
-            Select a library to view details
+            {i18n.t('workspace:libraryManager.system.selectToView')}
           </div>
         )}
       </div>
@@ -255,11 +274,16 @@ function PouTreePreview({ library }: { library: SystemLibrary }) {
   return (
     <div className='flex flex-col gap-2'>
       <span className='text-xs font-medium text-neutral-500 dark:text-neutral-400'>
-        Contents ({totalPous} {totalPous === 1 ? 'POU' : 'POUs'})
+        {i18n.t(
+          totalPous === 1
+            ? 'workspace:libraryManager.system.contentsOne'
+            : 'workspace:libraryManager.system.contentsMany',
+          { n: totalPous },
+        )}
       </span>
       <div className='flex flex-col gap-0.5 rounded-md border border-neutral-200 p-2 dark:border-neutral-700'>
         {tree.children.length === 0 ? (
-          <span className='px-2 py-1 text-[11px] italic text-neutral-500 dark:text-neutral-400'>(empty)</span>
+          <span className='px-2 py-1 text-[11px] italic text-neutral-500 dark:text-neutral-400'>{i18n.t('workspace:libraryManager.system.empty')}</span>
         ) : (
           tree.children.map((child, idx) => <TreeNodeView key={idx} node={child} depth={0} />)
         )}

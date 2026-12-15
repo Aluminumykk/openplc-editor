@@ -5,6 +5,7 @@ import { ComponentProps, useEffect, useMemo, useRef, useState } from 'react'
 import type { CloudProjectSummary } from '../../../../middleware/shared/ports/project-port'
 import { useCapabilities, useEdgeAccountPort, useProject } from '../../../../middleware/shared/providers'
 import { useEdgeAccount } from '../../../hooks/use-edge-account'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import { cn } from '../../../utils/cn'
 import { File } from '../../_atoms/file'
@@ -133,8 +134,10 @@ const DisplayRecentProjects = ({
     }
     void updateUserRecentProjects()
     toast({
-      title: 'Cannot open the project.',
-      description: result.error?.description ?? `The path ${projectPath} does not exist on this computer.`,
+      title: i18n.t('workspace:recentProjects.cannotOpenTitle'),
+      description:
+        result.error?.description ??
+        i18n.t('workspace:recentProjects.pathMissing', { path: projectPath }),
       variant: 'fail',
     })
   }
@@ -145,8 +148,8 @@ const DisplayRecentProjects = ({
     const result = await project.removeRecentProject(projectPath)
     if (!result.success) {
       toast({
-        title: 'Could not remove from list',
-        description: result.error ?? 'An unexpected error occurred. Please try again.',
+        title: i18n.t('workspace:recentProjects.removeFailedTitle'),
+        description: result.error ?? i18n.t('workspace:recentProjects.unexpectedError'),
         variant: 'fail',
       })
     }
@@ -221,10 +224,10 @@ const DisplayRecentProjects = ({
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger asChild>
                   <button
-                    aria-label='Project actions'
+                    aria-label={i18n.t('workspace:recentProjects.projectActions')}
                     onClick={(e) => e.stopPropagation()}
                     className='absolute right-2 top-7 rounded p-1 hover:bg-black/20 focus:outline-none dark:hover:bg-black/40'
-                    title='More actions'
+                    title={i18n.t('workspace:recentProjects.moreActions')}
                   >
                     <svg className='h-4 w-4 text-white' viewBox='0 0 16 16' fill='currentColor' aria-hidden='true'>
                       <path d='M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM1.5 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm13 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z' />
@@ -249,7 +252,7 @@ const DisplayRecentProjects = ({
                         )}
                       >
                         <CloudUpload className='h-3.5 w-3.5 text-brand' />
-                        Upload to Cloud
+                        {i18n.t('workspace:recentProjects.uploadToCloud')}
                       </DropdownMenu.Item>
                     )}
                     <DropdownMenu.Item
@@ -262,7 +265,7 @@ const DisplayRecentProjects = ({
                       <svg className='h-3.5 w-3.5 text-neutral-500' viewBox='0 0 16 16' fill='currentColor'>
                         <path d='M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z' />
                       </svg>
-                      Remove from list
+                      {i18n.t('workspace:recentProjects.removeFromList')}
                     </DropdownMenu.Item>
                     <DropdownMenu.Item
                       onSelect={() => handleDeleteProjectRequest(proj.name, proj.path)}
@@ -274,7 +277,7 @@ const DisplayRecentProjects = ({
                       <svg className='h-3.5 w-3.5' viewBox='0 0 16 16' fill='currentColor'>
                         <path d='M11 1.75V3h2.25a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1 0-1.5H5V1.75C5 .784 5.784 0 6.75 0h2.5C10.216 0 11 .784 11 1.75ZM6.5 1.75V3h3V1.75a.25.25 0 0 0-.25-.25h-2.5a.25.25 0 0 0-.25.25ZM4.005 5.073a.75.75 0 0 1 .673.627l.79 5.532a.75.75 0 0 0 .742.643h3.58a.75.75 0 0 0 .742-.643l.79-5.532a.75.75 0 0 1 1.49.214l-.79 5.532A2.25 2.25 0 0 1 9.79 13.5H6.21a2.25 2.25 0 0 1-2.23-1.928l-.79-5.532a.75.75 0 0 1 .626-.867Z' />
                       </svg>
-                      Delete project
+                      {i18n.t('workspace:recentProjects.deleteProject')}
                     </DropdownMenu.Item>
                   </DropdownMenu.Content>
                 </DropdownMenu.Portal>
@@ -283,7 +286,7 @@ const DisplayRecentProjects = ({
           )
         })}
         {cloud === null ? (
-          <div role='status' aria-label='Loading cloud projects' className='contents'>
+          <div role='status' aria-label={i18n.t('workspace:recentProjects.loadingCloud')} className='contents'>
             {[0, 1, 2].map((index) => (
               <CloudProjectPlaceholder key={index} />
             ))}
@@ -304,8 +307,8 @@ const DisplayRecentProjects = ({
           projectName={projectToUpload.name}
           onUploaded={() => {
             toast({
-              title: 'Uploaded to Autonomy Edge',
-              description: `${projectToUpload.name} is now on your account. The copy on this computer is unchanged.`,
+              title: i18n.t('workspace:recentProjects.uploadedTitle'),
+              description: i18n.t('workspace:recentProjects.uploadedDesc', { name: projectToUpload.name }),
               variant: 'default',
             })
             setProjectToUpload(null)

@@ -79,6 +79,7 @@ import { useRestoreProjectTargetDevice } from '../hooks/use-restore-project-targ
 import { useRuntimeAccount } from '../hooks/use-runtime-account'
 import { useRuntimeCommercialLicenseOwner } from '../hooks/use-runtime-commercial-license'
 import { useRuntimePolling } from '../hooks/use-runtime-polling'
+import { i18n } from '../locales/i18n'
 import { forceDebugVariable, releaseDebugVariable } from '../services/debug-force-variable'
 import { buildAllProjectFileContentsPure } from '../services/save-actions'
 import { useOpenPLCStore, useOpenPLCStoreApi } from '../store'
@@ -351,7 +352,7 @@ const WorkspaceScreen = () => {
       try {
         result = await project.openProjectByPath(projectPath)
       } catch {
-        toast({ title: 'Failed to reload project', description: whenStale, variant: 'fail' })
+        toast({ title: i18n.t('workspace:workspaceScreen.reloadFailedTitle'), description: whenStale, variant: 'fail' })
         return false
       }
 
@@ -370,18 +371,18 @@ const WorkspaceScreen = () => {
     async (branchName: string) => {
       if (!projectPath) return
       try {
-        if (await reloadOpenProject('The branch was switched but the project could not be reloaded.')) {
+        if (await reloadOpenProject(i18n.t('workspace:workspaceScreen.branchSwitchReloadFail'))) {
           toast({
-            title: 'Branch switched',
-            description: `Now on branch: ${branchName}`,
+            title: i18n.t('workspace:workspaceScreen.branchSwitchedTitle'),
+            description: i18n.t('workspace:workspaceScreen.branchSwitchedDesc', { branch: branchName }),
             variant: 'default',
           })
         }
       } catch (error) {
         console.error('[WorkspaceScreen] Failed to switch branch:', error)
         toast({
-          title: 'Failed to switch branch',
-          description: error instanceof Error ? error.message : 'Unknown error',
+          title: i18n.t('workspace:workspaceScreen.switchBranchFailedTitle'),
+          description: error instanceof Error ? error.message : i18n.t('workspace:workspaceScreen.unknownError'),
           variant: 'fail',
         })
       }
@@ -663,7 +664,9 @@ const WorkspaceScreen = () => {
                           className='flex w-auto items-center rounded-b-lg border-brand bg-neutral-50 px-2 py-1 dark:bg-neutral-900'
                           onClick={togglePanel}
                         >
-                          <p className='text-xs font-medium text-brand-medium dark:text-brand-light'>Expand Table</p>
+                          <p className='text-xs font-medium text-brand-medium dark:text-brand-light'>
+                            {i18n.t('workspace:workspaceScreen.expandTable')}
+                          </p>
                           <ExitIcon
                             size='sm'
                             className='-rotate-90 select-none fill-brand-medium  stroke-brand dark:fill-brand-light dark:stroke-brand-light'
@@ -752,7 +755,7 @@ const WorkspaceScreen = () => {
                         {/* Multi-instance (one tab per data type); DataTypeEditor reads its own type by name, so multi-mount is safe. */}
                         {editors.some((m) => m.type === 'plc-datatype') && (
                           <div
-                            aria-label='Datatypes editor container'
+                            aria-label={i18n.t('workspace:workspaceScreen.datatypesContainer')}
                             className={cn(
                               'flex h-full w-full flex-1 gap-2',
                               editor.type !== 'plc-datatype' && 'hidden',
@@ -774,7 +777,7 @@ const WorkspaceScreen = () => {
                         {/* Multi-instance, same pattern: each reads its own list by name, so every open list stays mounted safely. */}
                         {editors.some((m) => m.type === 'plc-global-variable-list') && (
                           <div
-                            aria-label='Global variable lists editor container'
+                            aria-label={i18n.t('workspace:workspaceScreen.globalVariableListsContainer')}
                             className={cn(
                               'flex h-full w-full flex-1 gap-2',
                               editor.type !== 'plc-global-variable-list' && 'hidden',
@@ -921,7 +924,7 @@ const WorkspaceScreen = () => {
                               <ClearConsoleButton
                                 onClear={clearPlcLogs}
                                 isEmpty={typeof plcLogs === 'string' ? plcLogs.length === 0 : plcLogs.length === 0}
-                                label='Clear logs'
+                                label={i18n.t('workspace:workspaceScreen.clearLogs')}
                               />
                             </>
                           )}
@@ -929,7 +932,7 @@ const WorkspaceScreen = () => {
                         </div>
                       </div>
                       <Tabs.Content
-                        aria-label='Console panel content'
+                        aria-label={i18n.t('workspace:workspaceScreen.consolePanelContent')}
                         value='console'
                         className='flex h-full min-h-0 w-full flex-col overflow-hidden p-2 data-[state=inactive]:hidden'
                       >
@@ -979,7 +982,7 @@ const WorkspaceScreen = () => {
                       )}
                       {isPlcLogsVisible && (
                         <Tabs.Content
-                          aria-label='PLC Logs panel content'
+                          aria-label={i18n.t('workspace:workspaceScreen.plcLogsPanelContent')}
                           value='plc-logs'
                           className='flex h-full min-h-0 w-full flex-col overflow-hidden p-2 data-[state=inactive]:hidden'
                         >
@@ -1035,7 +1038,7 @@ const WorkspaceScreen = () => {
             onBack={closeHistoryView}
             onRestored={() => {
               closeHistoryView()
-              void reloadOpenProject('The project was restored but could not be reloaded.')
+              void reloadOpenProject(i18n.t('workspace:workspaceScreen.restoreReloadFail'))
             }}
           />
         </div>
@@ -1052,7 +1055,7 @@ const WorkspaceScreen = () => {
             onBack={closeMergeView}
             onMerged={() => {
               closeMergeView()
-              void reloadOpenProject('The merge completed but the project could not be reloaded.')
+              void reloadOpenProject(i18n.t('workspace:workspaceScreen.mergeReloadFail'))
             }}
           />
         </div>

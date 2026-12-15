@@ -20,12 +20,12 @@ import type {
   CloudProjectSummary,
 } from '../../../../../middleware/shared/ports/project-port'
 import { useCapabilities, useEdgeAccountPort, useProject } from '../../../../../middleware/shared/providers'
+import { i18n } from '../../../../locales/i18n'
 import { useOpenPLCStore } from '../../../../store'
 import { cn } from '../../../../utils/cn'
 import { Modal, ModalContent, ModalTitle } from '../../../_molecules/modal'
 import { EdgeSignInModal } from '../../../_organisms/edge-sign-in-modal'
 import { toast } from '../../[app]/toast/use-toast'
-import { LOCKED_REASON, LOCKED_TOOLTIP } from '../cloud-projects'
 
 export type OpenCloudProjectModalProps = {
   open: boolean
@@ -100,7 +100,11 @@ const OpenCloudProjectModal = ({ open, onOpenChange }: OpenCloudProjectModalProp
     // Refused here rather than on the way back: Edge answers 403 to every write on
     // this project, so opening it would only lead to a save that fails.
     if (summary.locked) {
-      toast({ title: 'This project is locked.', description: LOCKED_REASON, variant: 'fail' })
+      toast({
+        title: i18n.t('workspace:startCloud.lockedTitle'),
+        description: i18n.t('workspace:startCloud.lockedReason'),
+        variant: 'fail',
+      })
 
       return
     }
@@ -117,7 +121,7 @@ const OpenCloudProjectModal = ({ open, onOpenChange }: OpenCloudProjectModalProp
     }
 
     toast({
-      title: 'Cannot open the project.',
+      title: i18n.t('workspace:startCloud.cannotOpenTitle'),
       description: result.error?.description ?? `${summary.name} could not be opened.`,
       variant: 'fail',
     })
@@ -139,36 +143,36 @@ const OpenCloudProjectModal = ({ open, onOpenChange }: OpenCloudProjectModalProp
             <CloudDownload className='size-5' />
           </span>
           <ModalTitle className='text-xl font-normal text-neutral-900 dark:text-neutral-100'>
-            Open from Autonomy Edge
+            {i18n.t('workspace:startCloud.openFromCloudTitle')}
           </ModalTitle>
         </div>
 
         {folders === null ? (
           <div className='flex flex-1 items-center justify-center gap-2 text-sm text-neutral-500' role='status'>
-            <Loader2 className='size-4 animate-spin' /> Loading your folders…
+            <Loader2 className='size-4 animate-spin' /> {i18n.t('workspace:startCloud.loadingFolders')}
           </div>
         ) : folders.status === 'signed-out' ? (
           <div className='flex flex-1 flex-col items-center justify-center gap-4 text-center'>
             <p className='max-w-md text-sm text-neutral-600 dark:text-neutral-400'>
-              Sign in with your Autonomy Edge account to browse your cloud projects.
+              {i18n.t('workspace:startCloud.signInToBrowse')}
             </p>
             <button
               type='button'
               onClick={() => setSignInOpen(true)}
               className='cursor-pointer rounded-lg bg-brand px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-medium-dark'
             >
-              Sign in
+              {i18n.t('workspace:startCloud.signIn')}
             </button>
           </div>
         ) : folders.status !== 'ok' ? (
           <p className='flex flex-1 items-center justify-center text-sm text-neutral-600 dark:text-neutral-400'>
-            Could not reach Autonomy Edge. Your local projects are unaffected.
+            {i18n.t('workspace:startCloud.unreachableOpen')}
           </p>
         ) : (
           <div className='flex min-h-0 flex-1 gap-4'>
             {/* Folders */}
             <nav
-              aria-label='Folders'
+              aria-label={i18n.t('workspace:startCloud.foldersAria')}
               className='flex w-[280px] shrink-0 flex-col gap-0.5 overflow-y-auto rounded-lg border border-neutral-200 p-2 dark:border-neutral-800'
             >
               {folderList.map((folder) => {
@@ -203,20 +207,24 @@ const OpenCloudProjectModal = ({ open, onOpenChange }: OpenCloudProjectModalProp
 
             {/* Projects in the selected folder */}
             <section
-              aria-label={selectedFolder ? `Projects in ${selectedFolder.name}` : 'Projects'}
+              aria-label={
+                selectedFolder
+                  ? i18n.t('workspace:startCloud.projectsInFolder', { folder: selectedFolder.name })
+                  : i18n.t('workspace:startCloud.projectsAria')
+              }
               className='flex min-w-0 flex-1 flex-col gap-1 overflow-y-auto rounded-lg border border-neutral-200 p-2 dark:border-neutral-800'
             >
               {projects === null ? (
                 <div className='flex flex-1 items-center justify-center gap-2 text-sm text-neutral-500' role='status'>
-                  <Loader2 className='size-4 animate-spin' /> Loading projects…
+                  <Loader2 className='size-4 animate-spin' /> {i18n.t('workspace:startCloud.loadingProjects')}
                 </div>
               ) : projects.status !== 'ok' ? (
                 <p className='flex flex-1 items-center justify-center text-sm text-neutral-600 dark:text-neutral-400'>
-                  Could not list the projects in this folder.
+                  {i18n.t('workspace:startCloud.couldNotList')}
                 </p>
               ) : projects.projects.length === 0 ? (
                 <p className='flex flex-1 items-center justify-center text-sm text-neutral-600 dark:text-neutral-400'>
-                  No projects in this folder.
+                  {i18n.t('workspace:startCloud.noProjectsInFolder')}
                 </p>
               ) : (
                 projects.projects.map((summary) => (
@@ -224,7 +232,7 @@ const OpenCloudProjectModal = ({ open, onOpenChange }: OpenCloudProjectModalProp
                     key={summary.id}
                     type='button'
                     disabled={opening !== null}
-                    title={summary.locked ? LOCKED_TOOLTIP : undefined}
+                    title={summary.locked ? i18n.t('workspace:startCloud.lockedTooltip') : undefined}
                     onClick={() => void openProject(summary)}
                     className={cn(
                       'flex w-full items-center gap-3 rounded-md px-3 py-2 text-left',
@@ -239,7 +247,7 @@ const OpenCloudProjectModal = ({ open, onOpenChange }: OpenCloudProjectModalProp
                       <span className='text-xs text-neutral-500'>{new Date(summary.updatedAt).toLocaleString()}</span>
                     </span>
                     {summary.locked ? (
-                      <Lock aria-label={LOCKED_TOOLTIP} className='size-4 shrink-0 text-neutral-500' />
+                      <Lock aria-label={i18n.t('workspace:startCloud.lockedTooltip')} className='size-4 shrink-0 text-neutral-500' />
                     ) : opening === summary.id ? (
                       <Loader2 className='size-4 shrink-0 animate-spin text-brand' />
                     ) : null}

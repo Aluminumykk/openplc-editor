@@ -5,6 +5,7 @@ import type { PLCGlobalVariable, PLCVariable } from '../../../../middleware/shar
 import { MinusIcon } from '../../../assets/icons/interface/Minus'
 import { PlusIcon } from '../../../assets/icons/interface/Plus'
 import { StickArrowIcon } from '../../../assets/icons/interface/StickArrow'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore, useOpenPLCStoreApi } from '../../../store'
 import type { GlobalVariablesTableType } from '../../../store/slices/editor'
 import { validateVariableSet } from '../../../store/slices/project/validation/variables'
@@ -345,7 +346,7 @@ const GlobalVariablesEditor = () => {
   }
 
   const commitCode = (): boolean => {
-    let title = 'Syntax error'
+    let title = i18n.t('workspace:variablesEditor.syntaxError')
     try {
       pushToHistory(editor.meta.name)
 
@@ -367,7 +368,7 @@ const GlobalVariablesEditor = () => {
         newVariables.map((variable) => variable.name),
       )
       if (collision) {
-        title = 'Variable already exists'
+        title = i18n.t('workspace:variablesEditor.variableAlreadyExists')
         throw new Error(collision)
       }
 
@@ -400,7 +401,7 @@ const GlobalVariablesEditor = () => {
     <div ref={containerRef} aria-label='Variables editor container' className='flex  w-full flex-col gap-4'>
       <div aria-label='Variables editor actions' className='relative flex h-8 w-full'>
         <div aria-label='Variables editor table actions container' className='flex h-full w-full justify-between'>
-          <span className='select-none'>Global Variables</span>
+          <span className='select-none'>{i18n.t('workspace:variablesEditor.globalVariables')}</span>
 
           {editorVariables.display === 'table' && (
             <div
@@ -473,7 +474,11 @@ const GlobalVariablesEditor = () => {
         >
           <VariablesCodeEditor code={editorCode} onCodeChange={setEditorCode} shouldUseDarkMode={shouldUseDarkMode} />
 
-          {parseError && <p className='mt-2 text-xs text-red-500'>Erro: {parseError}</p>}
+          {parseError && (
+            <p className='mt-2 text-xs text-red-500'>
+              {i18n.t('workspace:variablesEditor.errorPrefix', { error: parseError })}
+            </p>
+          )}
         </div>
       )}
 
@@ -484,27 +489,32 @@ const GlobalVariablesEditor = () => {
         }}
       >
         <ModalContent className='flex h-fit min-h-0 w-[440px] select-none flex-col items-center justify-start rounded-lg p-6'>
-          <ModalTitle className='mb-4 text-lg font-semibold'>Delete global variable?</ModalTitle>
+          <ModalTitle className='mb-4 text-lg font-semibold'>
+            {i18n.t('workspace:variablesEditor.deleteGlobalTitle')}
+          </ModalTitle>
           <p className='mb-6 text-center text-sm text-neutral-600 dark:text-neutral-400'>
-            <span className='font-medium'>{pendingGlobalDelete?.variable.name}</span> is used as an external variable in{' '}
-            {pendingGlobalDelete?.pous.join(', ')}. Deleting it will also remove{' '}
-            {pendingGlobalDelete && pendingGlobalDelete.pous.length > 1
-              ? 'those external references'
-              : 'that external reference'}
-            . Continue?
+            <span className='font-medium'>{pendingGlobalDelete?.variable.name}</span>
+            {i18n.t('workspace:variablesEditor.usageSuffix', {
+              pous: pendingGlobalDelete?.pous.join(', ') ?? '',
+            })}
+            {i18n.t(
+              pendingGlobalDelete && pendingGlobalDelete.pous.length > 1
+                ? 'workspace:variablesEditor.referencesMany'
+                : 'workspace:variablesEditor.referencesOne',
+            )}
           </p>
           <div className='flex w-full gap-3'>
             <button
               onClick={confirmGlobalDelete}
               className='flex-1 rounded-md bg-red-500 px-4 py-2 text-sm font-medium text-white hover:bg-red-600'
             >
-              Delete
+              {i18n.t('workspace:variablesEditor.delete')}
             </button>
             <button
               onClick={() => setPendingGlobalDelete(null)}
               className='flex-1 rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-1000 hover:bg-neutral-200 dark:bg-neutral-850 dark:text-neutral-100'
             >
-              Cancel
+              {i18n.t('workspace:variablesEditor.cancel')}
             </button>
           </div>
         </ModalContent>

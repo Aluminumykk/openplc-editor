@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import type { CloudFoldersResult, UploadProjectFailure } from '../../../../../middleware/shared/ports/project-port'
 import { useProject } from '../../../../../middleware/shared/providers'
+import { i18n } from '../../../../locales/i18n'
 import { cn } from '../../../../utils/cn'
 import { Modal, ModalContent, ModalTitle } from '../../../_molecules/modal'
 
@@ -17,30 +18,35 @@ export type UploadToCloudModalProps = {
 function describeFailure(failure: UploadProjectFailure): string {
   switch (failure.reason) {
     case 'no-manifest':
-      return 'This folder has no project.json, so it is not an OpenPLC project the importer can read.'
+      return i18n.t('workspace:startCloud.upload.failNoManifest')
     case 'empty':
-      return 'This folder has no project files in it.'
+      return i18n.t('workspace:startCloud.upload.failEmpty')
     case 'too-many-files':
-      return `This project has ${failure.count} files, which is more than the importer accepts.`
+      return i18n.t('workspace:startCloud.upload.failTooManyFiles', { n: failure.count })
     case 'too-deep':
-      return 'This project nests folders deeper than the importer accepts.'
+      return i18n.t('workspace:startCloud.upload.failTooDeep')
     case 'file-too-large':
-      return `${failure.relativePath} is ${Math.round(failure.bytes / (1024 * 1024))}MB, which is over the 50MB limit for a single file.`
+      return i18n.t('workspace:startCloud.upload.failFileTooLarge', {
+        path: failure.relativePath,
+        size: Math.round(failure.bytes / (1024 * 1024)),
+      })
     case 'too-large':
-      return `This project is ${Math.round(failure.bytes / (1024 * 1024))}MB, which is over the 100MB limit.`
+      return i18n.t('workspace:startCloud.upload.failTooLarge', {
+        size: Math.round(failure.bytes / (1024 * 1024)),
+      })
     case 'unreadable':
       return failure.message
     case 'signed-out':
-      return 'Your Autonomy Edge session ended. Sign in again and retry.'
+      return i18n.t('workspace:startCloud.upload.failSignedOut')
     case 'unreachable':
       // Deliberately not "the upload failed": it may well have succeeded.
-      return 'Autonomy Edge could not be reached, so it is unclear whether the project was created. Check Autonomy Edge before trying again.'
+      return i18n.t('workspace:startCloud.upload.failUnreachable')
     case 'rejected':
       return failure.message
     default: {
       const exhaustive: never = failure
 
-      return `Publishing failed: ${JSON.stringify(exhaustive)}`
+      return i18n.t('workspace:startCloud.upload.failPublishing', { detail: JSON.stringify(exhaustive) })
     }
   }
 }
@@ -95,7 +101,7 @@ const UploadToCloudModal = ({ open, onOpenChange, projectPath, projectName, onUp
     }
 
     if (!project.uploadProjectToCloud) {
-      setError('This build of the editor cannot publish to Autonomy Edge.')
+      setError(i18n.t('workspace:startCloud.upload.cannotPublish'))
 
       return
     }
@@ -133,7 +139,7 @@ const UploadToCloudModal = ({ open, onOpenChange, projectPath, projectName, onUp
           <CloudUpload className='size-5' />
         </span>
         <ModalTitle className='text-center text-xl font-normal text-neutral-900 dark:text-neutral-100'>
-          Upload to Autonomy Edge
+          {i18n.t('workspace:startCloud.upload.title')}
         </ModalTitle>
         <p className='mb-5 mt-1 text-center text-sm text-neutral-600 dark:text-neutral-400'>
           This project stays on your computer. A copy is created on Autonomy Edge.
@@ -158,14 +164,14 @@ const UploadToCloudModal = ({ open, onOpenChange, projectPath, projectName, onUp
               onClick={() => void loadFolders()}
               className='cursor-pointer text-sm font-medium text-brand hover:underline'
             >
-              Try again
+              {i18n.t('workspace:startCloud.upload.tryAgain')}
             </button>
           </div>
         ) : (
           <div className='flex flex-col gap-4'>
             <fieldset className='flex flex-col gap-1.5'>
               <legend className='mb-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-300'>
-                Destination folder
+                {i18n.t('workspace:startCloud.upload.destination')}
               </legend>
               {/* Native radios underneath, visually hidden, for arrow-key nav and screen-reader semantics for free. */}
               <div className='max-h-[220px] overflow-y-auto rounded-lg border border-neutral-200 bg-white p-1.5 dark:border-neutral-700 dark:bg-neutral-900'>
@@ -206,7 +212,9 @@ const UploadToCloudModal = ({ open, onOpenChange, projectPath, projectName, onUp
             </fieldset>
 
             <label className='flex flex-col gap-1.5'>
-              <span className='text-xs font-medium text-neutral-700 dark:text-neutral-300'>Project name</span>
+              <span className='text-xs font-medium text-neutral-700 dark:text-neutral-300'>
+                {i18n.t('workspace:startCloud.upload.projectName')}
+              </span>
               <input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
@@ -215,7 +223,9 @@ const UploadToCloudModal = ({ open, onOpenChange, projectPath, projectName, onUp
             </label>
 
             <fieldset className='flex flex-col gap-1.5'>
-              <legend className='mb-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-300'>Visibility</legend>
+              <legend className='mb-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-300'>
+                {i18n.t('workspace:startCloud.upload.visibility')}
+              </legend>
               {/* Private first, and selected: publishing someone's control program to the
                   world is not a default anyone should get by pressing Enter. */}
               {(['private', 'public'] as const).map((option) => (
@@ -229,10 +239,14 @@ const UploadToCloudModal = ({ open, onOpenChange, projectPath, projectName, onUp
                     className='cursor-pointer'
                   />
                   <span className='text-neutral-800 dark:text-neutral-200'>
-                    {option === 'private' ? 'Private' : 'Public'}
+                    {option === 'private'
+                      ? i18n.t('workspace:startCloud.upload.private')
+                      : i18n.t('workspace:startCloud.upload.public')}
                   </span>
                   <span className='text-xs text-neutral-500'>
-                    {option === 'private' ? 'Only you and people you share it with' : 'Anyone can find and view it'}
+                    {option === 'private'
+                      ? i18n.t('workspace:startCloud.upload.privateDesc')
+                      : i18n.t('workspace:startCloud.upload.publicDesc')}
                   </span>
                 </label>
               ))}
@@ -251,7 +265,7 @@ const UploadToCloudModal = ({ open, onOpenChange, projectPath, projectName, onUp
             disabled={busy}
             className='cursor-pointer rounded-lg px-4 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50 dark:text-neutral-400 dark:hover:bg-neutral-800'
           >
-            Cancel
+            {i18n.t('workspace:startCloud.upload.cancel')}
           </button>
           <button
             type='button'
@@ -260,7 +274,7 @@ const UploadToCloudModal = ({ open, onOpenChange, projectPath, projectName, onUp
             className='flex cursor-pointer items-center gap-2 rounded-lg bg-brand px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-medium-dark disabled:cursor-not-allowed disabled:opacity-50'
           >
             {busy && <Loader2 className='size-4 animate-spin' />}
-            {busy ? 'Uploading...' : 'Upload'}
+            {busy ? i18n.t('workspace:startCloud.upload.uploading') : i18n.t('workspace:startCloud.upload.upload')}
           </button>
         </div>
       </ModalContent>

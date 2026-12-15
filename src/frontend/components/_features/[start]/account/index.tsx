@@ -8,6 +8,7 @@ import { useState } from 'react'
 
 import { useCapabilities, useEdgeAccountPort } from '../../../../../middleware/shared/providers'
 import { useEdgeAccount } from '../../../../hooks/use-edge-account'
+import { i18n } from '../../../../locales/i18n'
 import { cn } from '../../../../utils/cn'
 import { EdgeAccountMenu } from '../../../_organisms/edge-account-menu'
 import { EdgeSignInModal } from '../../../_organisms/edge-sign-in-modal'
@@ -70,12 +71,14 @@ const StartAccountSection = () => {
       <MenuItem
         ghosted
         onClick={() => setDialogOpen(true)}
-        aria-label='Sign in to Autonomy Edge'
+        aria-label={i18n.t('workspace:startCloud.signInAria')}
         // Same width as the signed-in row so the slot does not change shape.
         className='w-full min-w-48'
       >
         <LogIn className={cn(LEADING_GLYPH_CLASSES, 'text-brand')} />
-        {signedOutReason === 'expired' ? 'Session ended' : 'Sign in'}
+        {signedOutReason === 'expired'
+          ? i18n.t('workspace:startCloud.sessionEnded')
+          : i18n.t('workspace:startCloud.signIn')}
       </MenuItem>
 
       <EdgeSignInModal

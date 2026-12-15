@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { useRuntime } from '../../../../middleware/shared/providers'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import { getErrorMessage } from '../../../utils/get-error-message'
 import { Label } from '../../_atoms/label'
@@ -23,7 +24,7 @@ const RuntimeLoginModal = () => {
     setError('')
 
     if (!username || !password) {
-      setError('Username and password are required')
+      setError(i18n.t('workspace:modals.runtimeLogin.credentialsRequired'))
       return
     }
 
@@ -52,10 +53,14 @@ const RuntimeLoginModal = () => {
         setUsername('')
         setPassword('')
       } else {
-        setError('Login failed: ' + (result.error || 'Invalid credentials'))
+        setError(
+          i18n.t('workspace:modals.runtimeLogin.loginFailed', {
+            error: result.error || i18n.t('workspace:modals.runtimeLogin.invalidCredentials'),
+          }),
+        )
       }
     } catch (err) {
-      setError('Error: ' + getErrorMessage(err))
+      setError(i18n.t('workspace:modals.runtimeLogin.errorPrefix', { error: getErrorMessage(err) }))
     } finally {
       setIsLoading(false)
     }
@@ -80,7 +85,7 @@ const RuntimeLoginModal = () => {
       }}
     >
       <ModalContent className='flex w-[400px] select-none flex-col items-center justify-start rounded-lg p-6'>
-        <ModalTitle className='mb-4 text-xl font-semibold'>Login to OpenPLC Runtime</ModalTitle>
+        <ModalTitle className='mb-4 text-xl font-semibold'>{i18n.t('workspace:modals.runtimeLogin.title')}</ModalTitle>
 
         <p className='mb-6 text-center text-sm text-neutral-600 dark:text-neutral-400'>
           Please enter your credentials to connect to the runtime.
@@ -96,7 +101,7 @@ const RuntimeLoginModal = () => {
         >
           <div>
             <Label htmlFor={`runtime-user-${deviceId}`} className='mb-2 block text-sm'>
-              Username
+              {i18n.t('workspace:modals.runtimeLogin.username')}
             </Label>
             <input
               id={`runtime-user-${deviceId}`}
@@ -107,7 +112,7 @@ const RuntimeLoginModal = () => {
               spellCheck={false}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder='Enter username'
+              placeholder={i18n.t('workspace:modals.runtimeLogin.usernamePlaceholder')}
               className='w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-850 outline-none focus:border-brand dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300'
               disabled={isLoading}
             />
@@ -115,7 +120,7 @@ const RuntimeLoginModal = () => {
 
           <div>
             <Label htmlFor={`runtime-pass-${deviceId}`} className='mb-2 block text-sm'>
-              Password
+              {i18n.t('workspace:modals.runtimeLogin.password')}
             </Label>
             <input
               id={`runtime-pass-${deviceId}`}
@@ -124,7 +129,7 @@ const RuntimeLoginModal = () => {
               autoComplete='off'
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder='Enter password'
+              placeholder={i18n.t('workspace:modals.runtimeLogin.passwordPlaceholder')}
               className='w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-850 outline-none focus:border-brand dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300'
               disabled={isLoading}
             />
@@ -138,7 +143,9 @@ const RuntimeLoginModal = () => {
               disabled={isLoading}
               className='flex-1 rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-medium-dark disabled:opacity-50'
             >
-              {isLoading ? 'Logging in...' : 'Login'}
+              {isLoading
+                ? i18n.t('workspace:modals.runtimeLogin.loggingIn')
+                : i18n.t('workspace:modals.runtimeLogin.login')}
             </button>
             <button
               type='button'
@@ -146,7 +153,7 @@ const RuntimeLoginModal = () => {
               disabled={isLoading}
               className='flex-1 rounded-md bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-1000 hover:bg-neutral-200 dark:bg-neutral-850 dark:text-neutral-100'
             >
-              Cancel
+              {i18n.t('workspace:modals.runtimeLogin.cancel')}
             </button>
           </div>
         </form>

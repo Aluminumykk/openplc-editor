@@ -27,6 +27,7 @@ import { MagnifierIcon } from '@root/frontend/assets/icons/interface/Magnifier'
 import { MinusIcon } from '@root/frontend/assets/icons/interface/Minus'
 import { PlusIcon } from '@root/frontend/assets/icons/interface/Plus'
 import { useIsEditingLocked } from '@root/frontend/hooks/use-editing-lock'
+import { i18n } from '@root/frontend/locales/i18n'
 import { useOpenPLCStore } from '@root/frontend/store'
 import type { InstalledLibrary } from '@root/middleware/shared/ports/library-types'
 import { useMemo, useState } from 'react'
@@ -77,15 +78,18 @@ const ProjectLibrariesTab = ({ installed }: ProjectLibrariesTabProps) => {
   return (
     <div className='flex min-h-0 flex-1 gap-4 overflow-hidden'>
       {/* Left card — available system libraries */}
-      <Card title='Available Libraries' subtitle='Pick a library to add to this project.'>
+      <Card
+        title={i18n.t('workspace:libraryManager.project.availableTitle')}
+        subtitle={i18n.t('workspace:libraryManager.project.pickSubtitle')}
+      >
         <SearchBar value={availableFilter} onChange={setAvailableFilter} />
         <ListBody>
           {available.length === 0 ? (
             <EmptyState>
-              Every installed library is already in this project. Install more on the System Libraries tab.
+              {i18n.t('workspace:libraryManager.project.allInstalled')}
             </EmptyState>
           ) : filteredAvailable.length === 0 ? (
-            <EmptyState>No libraries match &ldquo;{availableFilter}&rdquo;.</EmptyState>
+            <EmptyState>{i18n.t('workspace:libraryManager.project.noMatch', { query: availableFilter })}</EmptyState>
           ) : (
             filteredAvailable.map((lib) => (
               <LibraryRow
@@ -93,7 +97,7 @@ const ProjectLibrariesTab = ({ installed }: ProjectLibrariesTabProps) => {
                 lib={lib}
                 action='add'
                 onAction={() => enableLibrary(lib.name)}
-                actionTitle='Add to project'
+                actionTitle={i18n.t('workspace:libraryManager.project.addToProject')}
               />
             ))
           )}
@@ -102,11 +106,11 @@ const ProjectLibrariesTab = ({ installed }: ProjectLibrariesTabProps) => {
 
       {/* Right card — project libraries */}
       <Card
-        title='Project Libraries'
+        title={i18n.t('workspace:libraryManager.project.projectTitle')}
         subtitle={
           enabled.length + bundled.length === 0
-            ? 'No libraries enabled yet.'
-            : `${bundled.length} bundled, ${enabled.length} added.`
+            ? i18n.t('workspace:libraryManager.project.noEnabled')
+            : i18n.t('workspace:libraryManager.project.counts', { bundled: bundled.length, added: enabled.length })
         }
       >
         {missingLibraries.length > 0 && (
@@ -114,7 +118,9 @@ const ProjectLibrariesTab = ({ installed }: ProjectLibrariesTabProps) => {
             data-testid='missing-libraries-callout'
             className='shrink-0 rounded-md border border-yellow-300 bg-yellow-50 px-3 py-2 text-xs dark:border-yellow-700 dark:bg-yellow-950/40'
           >
-            <span className='font-medium text-yellow-800 dark:text-yellow-200'>Missing libraries:</span>
+            <span className='font-medium text-yellow-800 dark:text-yellow-200'>
+              {i18n.t('workspace:libraryManager.project.missingLabel')}
+            </span>
             <ul
               data-testid='missing-libraries-list'
               className='mt-1 flex max-h-32 flex-col gap-0.5 overflow-y-auto text-yellow-700 dark:text-yellow-300'
@@ -131,8 +137,8 @@ const ProjectLibrariesTab = ({ installed }: ProjectLibrariesTabProps) => {
                   </span>
                   <button
                     type='button'
-                    aria-label={`Remove ${m.name} from project`}
-                    title='Remove from project'
+                    aria-label={i18n.t('workspace:libraryManager.project.removeAria', { name: m.name })}
+                    title={i18n.t('workspace:libraryManager.project.removeFromProject')}
                     data-testid={`missing-library-remove-${m.name}`}
                     onClick={() => disableLibrary(m.name)}
                     className='shrink-0 rounded-md p-0.5 hover:bg-yellow-100 dark:hover:bg-yellow-900/40'
@@ -143,17 +149,22 @@ const ProjectLibrariesTab = ({ installed }: ProjectLibrariesTabProps) => {
               ))}
             </ul>
             <p className='mt-1 text-yellow-700 dark:text-yellow-300'>
-              Install them on the System Libraries tab, or remove them from this project.
+              {i18n.t('workspace:libraryManager.project.missingHint')}
             </p>
           </div>
         )}
         <ListBody>
           {bundled.length === 0 && enabled.length === 0 ? (
-            <EmptyState>Pick a library from the left to add it to this project.</EmptyState>
+            <EmptyState>{i18n.t('workspace:libraryManager.project.pickLeft')}</EmptyState>
           ) : (
             <>
               {bundled.map((lib) => (
-                <LibraryRow key={lib.name} lib={lib} action='locked' actionTitle='Bundled — always available' />
+                <LibraryRow
+                  key={lib.name}
+                  lib={lib}
+                  action='locked'
+                  actionTitle={i18n.t('workspace:libraryManager.project.bundledTitle')}
+                />
               ))}
               {enabled.map((lib) => (
                 <LibraryRow
@@ -161,7 +172,7 @@ const ProjectLibrariesTab = ({ installed }: ProjectLibrariesTabProps) => {
                   lib={lib}
                   action='remove'
                   onAction={() => disableLibrary(lib.name)}
-                  actionTitle='Remove from project'
+                  actionTitle={i18n.t('workspace:libraryManager.project.removeFromProject')}
                 />
               ))}
             </>
@@ -197,7 +208,7 @@ function SearchBar({ value, onChange }: { value: string; onChange: (v: string) =
         value={value}
         onChange={(e) => onChange(e.target.value)}
         data-editing-lock-exempt
-        placeholder='Search libraries…'
+        placeholder={i18n.t('workspace:libraryManager.project.searchPlaceholder')}
         className='w-full bg-transparent font-caption text-xs text-neutral-950 placeholder:text-neutral-400 focus:outline-none dark:text-white dark:placeholder:text-neutral-500'
       />
     </div>
@@ -236,14 +247,18 @@ function LibraryRow({
         </span>
         <span className='truncate text-[11px] text-neutral-500 dark:text-neutral-400'>
           v{lib.version}
-          {lib.bundled ? ' · bundled' : lib.origin === 'codesys' ? ' · CODESYS' : ''}
+          {lib.bundled
+            ? i18n.t('workspace:libraryManager.project.bundledSuffix')
+            : lib.origin === 'codesys'
+              ? i18n.t('workspace:libraryManager.project.codesysSuffix')
+              : ''}
         </span>
       </div>
       {action === 'add' && (
         <button
           type='button'
-          aria-label={actionTitle ?? 'Add to project'}
-          title={actionTitle ?? 'Add to project'}
+          aria-label={actionTitle ?? i18n.t('workspace:libraryManager.project.addToProject')}
+          title={actionTitle ?? i18n.t('workspace:libraryManager.project.addToProject')}
           onClick={onAction}
           disabled={isEditingLocked}
           className='shrink-0 rounded-md p-1 hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-neutral-800'
@@ -254,8 +269,8 @@ function LibraryRow({
       {action === 'remove' && (
         <button
           type='button'
-          aria-label={actionTitle ?? 'Remove from project'}
-          title={actionTitle ?? 'Remove from project'}
+          aria-label={actionTitle ?? i18n.t('workspace:libraryManager.project.removeFromProject')}
+          title={actionTitle ?? i18n.t('workspace:libraryManager.project.removeFromProject')}
           onClick={onAction}
           disabled={isEditingLocked}
           className='shrink-0 rounded-md p-1 hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-neutral-800'
@@ -265,10 +280,10 @@ function LibraryRow({
       )}
       {action === 'locked' && (
         <span
-          title={actionTitle ?? 'Bundled — always available'}
+          title={actionTitle ?? i18n.t('workspace:libraryManager.project.bundledTitle')}
           className='bg-brand/15 shrink-0 select-none rounded-full px-2 py-0.5 text-[10px] font-medium text-brand-medium dark:text-brand-light'
         >
-          always on
+          {i18n.t('workspace:libraryManager.project.alwaysOn')}
         </span>
       )}
     </div>

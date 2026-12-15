@@ -6,6 +6,7 @@ import { canHostModbusMaster } from '../../../../../middleware/shared/utils/modb
 import { PlusIcon } from '../../../../assets/icons/interface/Plus'
 import { useModbusMasterProfile } from '../../../../hooks/use-modbus-master-profile'
 import { useTargetCapabilities } from '../../../../hooks/use-target-capabilities'
+import { i18n } from '../../../../locales/i18n'
 import { useOpenPLCStore } from '../../../../store'
 import { cn } from '../../../../utils/cn'
 import { ElementCard } from './element-card'
@@ -73,7 +74,7 @@ const CreatePLCElement = () => {
     <Popover.Root onOpenChange={setIsContainerOpen} open={isContainerOpen && !isDebuggerVisible}>
       <Popover.Trigger
         id='create-plc-element-trigger'
-        aria-label='Create PLC element trigger component'
+        aria-label={i18n.t('workspace:createElement.triggerAria')}
         type='button'
         disabled={isDebuggerVisible}
         className={cn('flex h-8 w-10 items-center justify-center rounded-lg bg-brand', {

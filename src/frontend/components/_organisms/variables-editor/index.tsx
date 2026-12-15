@@ -16,6 +16,7 @@ import { createPortal } from 'react-dom'
 import type { PLCPou } from '../../../../middleware/shared/ports/types'
 import { PLCVariable } from '../../../../middleware/shared/ports/types'
 import { useIsEditingLocked } from '../../../hooks/use-editing-lock'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore, useOpenPLCStoreApi } from '../../../store'
 import type { VariablesTable as VariablesTableType } from '../../../store/slices/editor'
 import { selectEditorForPou } from '../../../store/slices/editor/utils'
@@ -673,20 +674,20 @@ const VariablesEditor = ({ name: propName, isActive: _isActive = true }: Variabl
         },
         null,
         {
-          label: 'Move up',
+          label: i18n.t('workspace:variablesEditor.moveUp'),
           shortcut: IS_MAC ? '⌥↑' : 'Alt + ↑',
           disabled: isEditingLocked || rowMenu.row === 0,
           onSelect: () => handleRearrangeVariables(-1, rowMenu.row),
         },
         {
-          label: 'Move down',
+          label: i18n.t('workspace:variablesEditor.moveDown'),
           shortcut: IS_MAC ? '⌥↓' : 'Alt + ↓',
           disabled: isEditingLocked || rowMenu.row >= tableData.length - 1,
           onSelect: () => handleRearrangeVariables(1, rowMenu.row),
         },
         null,
         {
-          label: 'Delete variable',
+          label: i18n.t('workspace:variablesEditor.deleteVariable'),
           shortcut: IS_MAC ? '⌫' : 'Del',
           disabled: isEditingLocked,
           danger: true,
@@ -699,7 +700,7 @@ const VariablesEditor = ({ name: propName, isActive: _isActive = true }: Variabl
   const classFilterHeader = (
     <Select value={classFilter} onValueChange={handleFilterChange}>
       <SelectTrigger
-        aria-label='Class filter'
+        aria-label={i18n.t('workspace:variablesEditor.classFilter')}
         placeholder={classFilter === 'All' ? 'Class' : `Class: ${classFilter}`}
         withIndicator
         className='flex h-full w-full items-center justify-center gap-1 outline-none'
@@ -1195,7 +1196,7 @@ const VariablesEditor = ({ name: propName, isActive: _isActive = true }: Variabl
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unexpected syntax error.'
       setParseError(message)
-      toast({ title: 'Syntax error', description: message, variant: 'fail' })
+      toast({ title: i18n.t('workspace:variablesEditor.syntaxError'), description: message, variant: 'fail' })
       return false
     }
   }
@@ -1290,14 +1291,14 @@ const VariablesEditor = ({ name: propName, isActive: _isActive = true }: Variabl
               />
               <ActionTile
                 label='Variables table visualization'
-                title='Table'
+                title={i18n.t('workspace:variablesEditor.table')}
                 on={editorVariables.display === 'table'}
                 onClick={() => void handleVisualizationTypeChange('table')}
                 path='M9 12H21M9 16H21M15 8V20M12.2 8H17.8C18.9 8 19.5 8 19.9 8.2C20.3 8.4 20.6 8.7 20.8 9.1C21 9.5 21 10.1 21 11.2V16.8C21 17.9 21 18.5 20.8 18.9C20.6 19.3 20.3 19.6 19.9 19.8C19.5 20 18.9 20 17.8 20H12.2C11.1 20 10.5 20 10.1 19.8C9.7 19.6 9.4 19.3 9.2 18.9C9 18.5 9 17.9 9 16.8V11.2C9 10.1 9 9.5 9.2 9.1C9.4 8.7 9.7 8.4 10.1 8.2C10.5 8 11.1 8 12.2 8Z'
               />
               <ActionTile
                 label='Variables code visualization'
-                title='Code'
+                title={i18n.t('workspace:variablesEditor.code')}
                 on={editorVariables.display === 'code'}
                 onClick={() => void handleVisualizationTypeChange('code')}
                 path='M18.3333 17.3333L21.6667 14L18.3333 10.6667M11.6667 10.6667L8.33333 14L11.6667 17.3333M16.3333 8L13.6667 20'
@@ -1306,7 +1307,7 @@ const VariablesEditor = ({ name: propName, isActive: _isActive = true }: Variabl
                 <Popover.Trigger asChild>
                   <ActionTile
                     label='POU properties'
-                    title='POU properties'
+                    title={i18n.t('workspace:variablesEditor.pouProperties')}
                     path='M15 13.2V18M15 10.4v.1M21 14a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z'
                     className='rounded-r-md'
                   />
@@ -1323,17 +1324,17 @@ const VariablesEditor = ({ name: propName, isActive: _isActive = true }: Variabl
                       <span className='font-normal text-neutral-500'>· {POU_TYPE_LABEL[pou?.pouType ?? ''] ?? ''}</span>
                     </p>
                     <textarea
-                      aria-label='POU description'
+                      aria-label={i18n.t('workspace:variablesEditor.pouDescription')}
                       key={pouDescription}
                       defaultValue={pouDescription}
                       readOnly={isEditingLocked}
-                      placeholder='Description'
+                      placeholder={i18n.t('workspace:variablesEditor.descriptionPlaceholder')}
                       rows={4}
                       onBlur={(event) => commitDescription(event.target.value)}
                       className='resize-none rounded-md border border-neutral-300 bg-transparent p-2 text-neutral-850 outline-none read-only:cursor-not-allowed focus:border-brand dark:border-neutral-800 dark:text-neutral-300'
                     />
                     <p className='text-[11px] text-neutral-500'>
-                      Shown as the block&apos;s help when it is used from the library.
+                      {i18n.t('workspace:variablesEditor.blockHelp')}
                     </p>
                   </Popover.Content>
                 </Popover.Portal>
@@ -1390,7 +1391,11 @@ const VariablesEditor = ({ name: propName, isActive: _isActive = true }: Variabl
               pouName={editor.meta.name}
             />
 
-            {parseError && <p className='mt-2 text-xs text-red-500'>Error: {parseError}</p>}
+            {parseError && (
+              <p className='mt-2 text-xs text-red-500'>
+                {i18n.t('workspace:variablesEditor.errorPrefix', { error: parseError })}
+              </p>
+            )}
           </div>
         )}
       </div>

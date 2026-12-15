@@ -5,18 +5,23 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import type { EdgeAccountPort, EdgeSignInOutcome } from '../../../../middleware/shared/ports/edge-account-port'
+import { i18n } from '../../../locales/i18n'
 import { AutonomyLogo } from '../../_atoms/autonomy-logo'
 import { ProviderIcon } from '../../_atoms/provider-icons'
 import { Modal, ModalContent, ModalTitle } from '../../_molecules/modal'
 
 // Not the same as RuntimeLoginModal (PLC runtime login).
 // Provider buttons are links, not handlers: a provider refuses to be framed or fetched.
-const signInSchema = z.object({
-  email: z.string().min(1, 'Enter your email').email('Enter a valid email'),
-  password: z.string().min(1, 'Enter your password'),
-})
+const createSignInSchema = () =>
+  z.object({
+    email: z
+      .string()
+      .min(1, i18n.t('workspace:chrome.signIn.emailRequired'))
+      .email(i18n.t('workspace:chrome.signIn.emailInvalid')),
+    password: z.string().min(1, i18n.t('workspace:chrome.signIn.passwordRequired')),
+  })
 
-type SignInValues = z.infer<typeof signInSchema>
+type SignInValues = { email: string; password: string }
 
 interface EdgeSignInModalProps {
   open: boolean
@@ -33,29 +38,21 @@ interface EdgeSignInModalProps {
 }
 
 /** Heading and supporting line for each reason the dialog can appear for. */
-const REASON_COPY = {
-  expired: {
-    title: 'Your session has expired',
-    // True here and nowhere else: the dialog is drawn over the live editor, so unsaved edits are still in memory.
-    subtitle: 'Sign in again to keep working. Nothing you typed is lost.',
-  },
+const REASON_KEYS = {
+  expired: { title: 'workspace:chrome.signIn.expiredTitle', subtitle: 'workspace:chrome.signIn.expiredEditorSub' },
   'expired-reloaded': {
-    title: 'Your session has expired',
-    // A reload already discarded whatever was unsaved (nothing persists it); only saved work comes back.
-    subtitle: 'Sign in again to reopen your project. Everything you saved is safe on the server.',
+    title: 'workspace:chrome.signIn.expiredTitle',
+    subtitle: 'workspace:chrome.signIn.expiredProjectSub',
   },
   'sign-in-required': {
-    title: 'Sign in to open this project',
-    subtitle: 'Projects are private to their owner and the people they are shared with.',
+    title: 'workspace:chrome.signIn.openProjectTitle',
+    subtitle: 'workspace:chrome.signIn.openProjectSub',
   },
   'oauth-failed': {
-    title: 'That sign-in did not finish',
-    subtitle: 'Try again, or use your email and password below.',
+    title: 'workspace:chrome.signIn.didNotFinishTitle',
+    subtitle: 'workspace:chrome.signIn.didNotFinishSub',
   },
-  'signed-out': {
-    title: 'Welcome to OpenPLC Editor',
-    subtitle: 'Sign in to your account',
-  },
+  'signed-out': { title: 'workspace:chrome.signIn.welcomeTitle', subtitle: 'workspace:chrome.signIn.welcomeSub' },
 } as const
 
 type FormState = { kind: 'idle' } | { kind: 'error'; message: string } | { kind: 'unverified'; email: string }
@@ -64,7 +61,7 @@ const FIELD_CLASSES =
   'w-full rounded-lg border border-neutral-300 bg-transparent py-2 pr-9 text-sm text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-brand dark:border-neutral-700 dark:text-neutral-100'
 
 const EdgeSignInModal = ({ open, onOpenChange, onSignedIn, account, reason = 'signed-out' }: EdgeSignInModalProps) => {
-  const copy = REASON_COPY[reason]
+  const copyKeys = REASON_KEYS[reason]
   const [formState, setFormState] = useState<FormState>({ kind: 'idle' })
   const [submitting, setSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -74,7 +71,7 @@ const EdgeSignInModal = ({ open, onOpenChange, onSignedIn, account, reason = 'si
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<SignInValues>({ resolver: zodResolver(signInSchema) })
+  } = useForm<SignInValues>({ resolver: zodResolver(createSignInSchema()) })
 
   // Latest callback in a ref, so a caller passing an inline arrow does not resubscribe every render.
   const onSignedInRef = useRef(onSignedIn)
@@ -172,10 +169,13 @@ const EdgeSignInModal = ({ open, onOpenChange, onSignedIn, account, reason = 'si
         setFormState({ kind: 'unverified', email: outcome.email })
         return
       case 'invalid-credentials':
-        setFormState({ kind: 'error', message: 'Email or password is incorrect.' })
+        setFormState({ kind: 'error', message: i18n.t('workspace:chrome.signIn.badCredentials') })
         return
       default:
-        setFormState({ kind: 'error', message: 'Could not sign in. Check your connection and try again.' })
+        setFormState({
+          kind: 'error',
+          message: i18n.t('workspace:chrome.signIn.couldNotSignIn'),
+        })
     }
   }
 
@@ -190,12 +190,14 @@ const EdgeSignInModal = ({ open, onOpenChange, onSignedIn, account, reason = 'si
         </div>
 
         <ModalTitle className='text-center text-xl font-normal text-neutral-900 dark:text-neutral-100'>
-          {copy.title}
+          {i18n.t(copyKeys.title)}
         </ModalTitle>
-        <p className='text-center text-sm text-neutral-500 dark:text-neutral-400'>{copy.subtitle}</p>
+        <p className='text-center text-sm text-neutral-500 dark:text-neutral-400'>
+          {i18n.t(copyKeys.subtitle)}
+        </p>
         {/* States these are Edge credentials: two logins exist in this app, this one and the PLC runtime's. */}
         <p className='mb-5 text-center text-xs text-neutral-500 dark:text-neutral-400'>
-          Use the same login as Autonomy Edge.
+          {i18n.t('workspace:chrome.signIn.sameLogin')}
         </p>
 
         <form
@@ -206,7 +208,7 @@ const EdgeSignInModal = ({ open, onOpenChange, onSignedIn, account, reason = 'si
         >
           <div className='flex flex-col gap-1'>
             <label htmlFor='edge-signin-email' className='text-sm font-medium text-neutral-900 dark:text-neutral-100'>
-              Email address
+              {i18n.t('workspace:chrome.signIn.emailLabel')}
             </label>
             <div className='relative'>
               <Mail className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400' />
@@ -214,7 +216,7 @@ const EdgeSignInModal = ({ open, onOpenChange, onSignedIn, account, reason = 'si
                 id='edge-signin-email'
                 type='email'
                 autoComplete='email'
-                placeholder='Enter your email'
+                placeholder={i18n.t('workspace:chrome.signIn.emailPlaceholder')}
                 className={`${FIELD_CLASSES} pl-9`}
                 {...register('email')}
               />
@@ -227,20 +229,24 @@ const EdgeSignInModal = ({ open, onOpenChange, onSignedIn, account, reason = 'si
               htmlFor='edge-signin-password'
               className='text-sm font-medium text-neutral-900 dark:text-neutral-100'
             >
-              Password
+              {i18n.t('workspace:chrome.signIn.passwordLabel')}
             </label>
             <div className='relative'>
               <input
                 id='edge-signin-password'
                 type={showPassword ? 'text' : 'password'}
                 autoComplete='current-password'
-                placeholder='Enter your password'
+                placeholder={i18n.t('workspace:chrome.signIn.passwordPlaceholder')}
                 className={`${FIELD_CLASSES} pl-3`}
                 {...register('password')}
               />
               <button
                 type='button'
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-label={
+                  showPassword
+                    ? i18n.t('workspace:chrome.signIn.hidePassword')
+                    : i18n.t('workspace:chrome.signIn.showPassword')
+                }
                 onClick={() => setShowPassword((shown) => !shown)}
                 className='absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-brand'
               >
@@ -251,7 +257,7 @@ const EdgeSignInModal = ({ open, onOpenChange, onSignedIn, account, reason = 'si
               <span className='text-xs text-red-600'>{errors.password.message}</span>
             ) : (
               <span className='text-xs text-neutral-500 dark:text-neutral-400'>
-                Your password must be at least 8 characters long
+                {i18n.t('workspace:chrome.signIn.passwordHint')}
               </span>
             )}
           </div>
@@ -265,7 +271,7 @@ const EdgeSignInModal = ({ open, onOpenChange, onSignedIn, account, reason = 'si
               rel='noreferrer'
               className='cursor-pointer text-sm text-brand underline-offset-4 hover:underline'
             >
-              Forgot your password?
+              {i18n.t('workspace:chrome.signIn.forgotPassword')}
             </a>
           </div>
 
@@ -273,7 +279,7 @@ const EdgeSignInModal = ({ open, onOpenChange, onSignedIn, account, reason = 'si
 
           {formState.kind === 'unverified' && (
             <p className='text-sm text-amber-600 dark:text-amber-500'>
-              Confirm your email address first. Check the message sent to {formState.email}.
+              {i18n.t('workspace:chrome.signIn.confirmEmail', { email: formState.email })}
             </p>
           )}
 
@@ -282,13 +288,15 @@ const EdgeSignInModal = ({ open, onOpenChange, onSignedIn, account, reason = 'si
             disabled={submitting}
             className='w-full cursor-pointer rounded-lg bg-brand py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60'
           >
-            {submitting ? 'Signing in…' : 'Sign In'}
+            {submitting
+              ? i18n.t('workspace:chrome.signIn.signingIn')
+              : i18n.t('workspace:chrome.signIn.signIn')}
           </button>
         </form>
 
         <div className='my-4 flex items-center gap-3'>
           <span className='h-px flex-1 bg-neutral-200 dark:bg-neutral-800' />
-          <span className='text-sm text-neutral-500 dark:text-neutral-400'>Or</span>
+          <span className='text-sm text-neutral-500 dark:text-neutral-400'>{i18n.t('workspace:chrome.signIn.or')}</span>
           <span className='h-px flex-1 bg-neutral-200 dark:bg-neutral-800' />
         </div>
 
@@ -301,7 +309,7 @@ const EdgeSignInModal = ({ open, onOpenChange, onSignedIn, account, reason = 'si
               href={account.oauthUrl(provider.id, editorOrigin)}
               target='_blank'
               rel='noreferrer'
-              aria-label={`Sign in with ${provider.label}`}
+              aria-label={i18n.t('workspace:chrome.signIn.signInWith', { provider: provider.label })}
               className='flex cursor-pointer items-center justify-center rounded-lg border border-neutral-300 py-2.5 text-neutral-900 transition-colors hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-800'
             >
               <ProviderIcon provider={provider.id} />
@@ -312,14 +320,14 @@ const EdgeSignInModal = ({ open, onOpenChange, onSignedIn, account, reason = 'si
         {/* The most common way to arrive here is a shared project link, so the visitor may have
             no account at all; target='_blank' for the same reason as the providers above. */}
         <p className='mt-5 text-center text-sm text-neutral-500 dark:text-neutral-400'>
-          Don&apos;t have an account?{' '}
+          {i18n.t('workspace:chrome.signIn.noAccount')}{' '}
           <a
             href={signUpUrl}
             target='_blank'
             rel='noreferrer'
             className='cursor-pointer text-brand underline-offset-4 hover:underline'
           >
-            Sign up
+            {i18n.t('workspace:chrome.signIn.signUp')}
           </a>
         </p>
       </ModalContent>

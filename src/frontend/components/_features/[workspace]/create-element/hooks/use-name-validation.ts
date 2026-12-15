@@ -1,3 +1,4 @@
+import { i18n } from '../../../../../locales/i18n'
 import { isLegalIdentifier } from '../../../../../utils/keywords'
 
 /**
@@ -10,18 +11,18 @@ import { isLegalIdentifier } from '../../../../../utils/keywords'
 export const validatePouOrDataTypeName = (value: string): true | string => {
   // Check if empty
   if (!value || value.trim() === '') {
-    return 'Name cannot be empty'
+    return i18n.t('workspace:createElement.validation.empty')
   }
 
   // Check minimum length
   if (value.length < 3) {
-    return 'Name must be at least 3 characters'
+    return i18n.t('workspace:createElement.validation.minLength')
   }
 
   // Check against IEC 61131-3 rules
   const [isValid, reason] = isLegalIdentifier(value)
   if (!isValid) {
-    return `Invalid name: ${reason}`
+    return i18n.t('workspace:createElement.validation.invalid', { reason })
   }
 
   return true

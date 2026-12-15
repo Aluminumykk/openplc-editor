@@ -5,6 +5,7 @@ import { isRemoteProjectPath } from '../../../../middleware/shared/ports/types'
 import { useCapabilities, useEditSession, useNavigation, useProject } from '../../../../middleware/shared/providers'
 import { WarningIcon } from '../../../assets/icons/interface/Warning'
 import { useProjectEditSession } from '../../../hooks/use-project-edit-session'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import { describeEditSessionClient } from '../../../utils/describe-edit-session-client'
 import { Modal, ModalContent, ModalTitle } from '../../_molecules/modal'
@@ -195,30 +196,31 @@ export function ConflictDialog({
         <div className='flex flex-col items-center gap-3 text-center'>
           <WarningIcon className='h-14 w-14 stroke-amber-500' />
           <ModalTitle className='text-base font-bold text-gray-700 dark:text-neutral-100'>
-            This project is open in more than one place
+            {i18n.t('workspace:sessionGuard.title')}
           </ModalTitle>
         </div>
 
         <div id={descriptionId} className='flex flex-col gap-3 text-sm text-gray-600 dark:text-neutral-300'>
           <p>
-            <strong>{projectName || 'This project'}</strong> is open in {total} places with your account.
+            <strong>{projectName || i18n.t('workspace:sessionGuard.thisProject')}</strong>
+            {i18n.t('workspace:sessionGuard.openPlacesSuffix', { n: total })}
           </p>
           <p>
-            Every save replaces the whole project, so two open copies would overwrite each other: what you save in one
-            place could undo work saved in the other, and could even bring back files that were deleted there.
+            {i18n.t('workspace:sessionGuard.overview')}
           </p>
           <p>
-            To keep your work safe, <strong>saving is paused</strong> until only one session is left. Choose the session
-            you want to close.
+            {i18n.t('workspace:sessionGuard.pausedPrefix')}
+            <strong>{i18n.t('workspace:sessionGuard.pausedStrong')}</strong>
+            {i18n.t('workspace:sessionGuard.pausedSuffix')}
           </p>
         </div>
 
-        <ul className='flex flex-col gap-2' aria-label='Open sessions'>
+        <ul className='flex flex-col gap-2' aria-label={i18n.t('workspace:sessionGuard.openSessions')}>
           <SessionRow
             label={current.label}
             kind={current.kind}
-            detail='This window'
-            actionLabel='Close this one'
+            detail={i18n.t('workspace:sessionGuard.thisWindow')}
+            actionLabel={i18n.t('workspace:sessionGuard.closeThisOne')}
             busy={busySessionId === currentSessionId}
             disabled={busy}
             onAction={onCloseThis}
@@ -228,8 +230,8 @@ export function ConflictDialog({
               key={session.id}
               label={session.clientLabel}
               kind={session.clientKind}
-              detail={`Opened ${formatRelative(session.openedAt)}`}
-              actionLabel='Close'
+              detail={i18n.t('workspace:sessionGuard.opened', { when: formatRelative(session.openedAt) })}
+              actionLabel={i18n.t('workspace:sessionGuard.close')}
               busy={busySessionId === session.id}
               disabled={busy}
               onAction={() => onCloseOther(session.id)}
@@ -240,11 +242,11 @@ export function ConflictDialog({
         {confirmingCloseThis && (
           <div
             role='alertdialog'
-            aria-label='Discard unsaved changes'
+            aria-label={i18n.t('workspace:sessionGuard.discardUnsaved')}
             className='flex flex-col gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 dark:border-red-900 dark:bg-red-950'
           >
             <p className='text-sm text-red-700 dark:text-red-300'>
-              This window has changes that were not saved. Closing it discards them.
+              {i18n.t('workspace:sessionGuard.windowUnsaved')}
             </p>
             <div className='flex justify-end gap-2'>
               <button
@@ -252,14 +254,14 @@ export function ConflictDialog({
                 onClick={onCancelCloseThis}
                 className='cursor-pointer rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800'
               >
-                Keep this window
+                {i18n.t('workspace:sessionGuard.keepWindow')}
               </button>
               <button
                 type='button'
                 onClick={onCloseThis}
                 className='cursor-pointer rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700'
               >
-                Close and discard changes
+                {i18n.t('workspace:sessionGuard.closeDiscard')}
               </button>
             </div>
           </div>
@@ -267,7 +269,7 @@ export function ConflictDialog({
 
         {failed && (
           <p role='alert' className='text-sm text-red-600 dark:text-red-400'>
-            That session could not be closed. Try again in a moment.
+            {i18n.t('workspace:sessionGuard.closeFailed')}
           </p>
         )}
 
@@ -336,19 +338,20 @@ export function StaleCopyDialog({ projectName, reloading, failed, onReload }: St
         <div className='flex flex-col items-center gap-3 text-center'>
           <WarningIcon className='h-14 w-14 stroke-amber-500' />
           <ModalTitle className='text-base font-bold text-gray-700 dark:text-neutral-100'>
-            This project changed in another place
+            {i18n.t('workspace:sessionGuard.staleTitle')}
           </ModalTitle>
         </div>
         <div id={descriptionId} className='flex flex-col gap-3 text-center text-sm text-gray-600 dark:text-neutral-300'>
           <p>
-            While this window was away, <strong>{projectName || 'this project'}</strong> was saved from another place.
-            This copy is out of date, so saving it is blocked: it would overwrite that work.
+            {i18n.t('workspace:sessionGuard.stalePrefix')}
+            <strong>{projectName || i18n.t('workspace:sessionGuard.thisProjectLower')}</strong>
+            {i18n.t('workspace:sessionGuard.staleSuffix')}
           </p>
-          <p>Reload to get the latest version. Changes made here that were not saved will be lost.</p>
+          <p>{i18n.t('workspace:sessionGuard.staleReloadHint')}</p>
         </div>
         {failed && (
           <p role='alert' className='text-center text-sm text-red-600 dark:text-red-400'>
-            The project could not be reloaded. Try again in a moment.
+            {i18n.t('workspace:sessionGuard.reloadFailed')}
           </p>
         )}
         <button
@@ -357,7 +360,9 @@ export function StaleCopyDialog({ projectName, reloading, failed, onReload }: St
           disabled={reloading}
           className='w-full cursor-pointer rounded-lg bg-brand px-4 py-2 text-center text-sm font-medium text-white hover:bg-brand-medium-dark disabled:cursor-not-allowed disabled:opacity-50'
         >
-          {reloading ? 'Reloading…' : 'Reload project'}
+          {reloading
+            ? i18n.t('workspace:sessionGuard.reloading')
+            : i18n.t('workspace:sessionGuard.reloadProject')}
         </button>
       </ModalContent>
     </Modal>
@@ -383,22 +388,23 @@ export function ClosedElsewhereDialog({ projectName, onLeave }: { projectName: s
         <div className='flex flex-col items-center gap-3 text-center'>
           <WarningIcon className='h-14 w-14 stroke-amber-500' />
           <ModalTitle className='text-base font-bold text-gray-700 dark:text-neutral-100'>
-            This project was closed here
+            {i18n.t('workspace:sessionGuard.closedTitle')}
           </ModalTitle>
         </div>
         <div id={descriptionId} className='flex flex-col gap-3 text-center text-sm text-gray-600 dark:text-neutral-300'>
           <p>
-            You chose to keep editing <strong>{projectName || 'this project'}</strong> in another place, so this copy
-            was closed to protect the work there.
+            {i18n.t('workspace:sessionGuard.closedPrefix')}
+            <strong>{projectName || i18n.t('workspace:sessionGuard.thisProjectLower')}</strong>
+            {i18n.t('workspace:sessionGuard.closedSuffix')}
           </p>
-          <p>Changes made in this window after its last save were not kept.</p>
+          <p>{i18n.t('workspace:sessionGuard.closedChanges')}</p>
         </div>
         <button
           type='button'
           onClick={onLeave}
           className='w-full cursor-pointer rounded-lg bg-brand px-4 py-2 text-center text-sm font-medium text-white hover:bg-brand-medium-dark'
         >
-          Leave project
+          {i18n.t('workspace:sessionGuard.leaveProject')}
         </button>
       </ModalContent>
     </Modal>
@@ -408,13 +414,16 @@ export function ClosedElsewhereDialog({ projectName, onLeave }: { projectName: s
 function formatRelative(iso: string, now: number = Date.now()): string {
   const then = Date.parse(iso)
   if (Number.isNaN(then)) {
-    return 'recently'
+    return i18n.t('workspace:sessionGuard.relative.recently')
   }
   const minutes = Math.round((now - then) / 60_000)
-  if (minutes < 1) return 'just now'
-  if (minutes < 60) return `${minutes} min ago`
+  if (minutes < 1) return i18n.t('workspace:sessionGuard.relative.justNow')
+  if (minutes < 60) return i18n.t('workspace:sessionGuard.relative.minAgo', { n: minutes })
   const hours = Math.round(minutes / 60)
-  if (hours < 24) return `${hours} h ago`
+  if (hours < 24) return i18n.t('workspace:sessionGuard.relative.hAgo', { n: hours })
   const days = Math.round(hours / 24)
-  return `${days} day${days === 1 ? '' : 's'} ago`
+  return i18n.t(
+    days === 1 ? 'workspace:sessionGuard.relative.dayAgo' : 'workspace:sessionGuard.relative.daysAgo',
+    { n: days },
+  )
 }

@@ -2,6 +2,7 @@ import { ChevronDown, Download, Filter, Search, X } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { isV4Logs, RuntimeLogEntry, RuntimeLogLevel } from '../../../../middleware/shared/ports'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import { TimestampFormat } from '../../../store/slices/console/types'
 import { cn } from '../../../utils/cn'
@@ -10,35 +11,41 @@ import formatTimestamp from '../../../utils/format-timestamp'
 type LogLevel = 'debug' | 'info' | 'warning' | 'error'
 type ExportFormat = 'txt' | 'csv' | 'json'
 
+type ConsoleLabelKey =
+  | 'workspace:console.levelDebug'
+  | 'workspace:console.levelInfo'
+  | 'workspace:console.levelWarning'
+  | 'workspace:console.levelError'
+
 const levelConfig: Record<
   LogLevel,
   {
-    label: string
+    labelKey: ConsoleLabelKey
     colorDot: string
   }
 > = {
   debug: {
-    label: 'Debug',
+    labelKey: 'workspace:console.levelDebug',
     colorDot: 'bg-neutral-500 dark:bg-neutral-400',
   },
   info: {
-    label: 'Info',
+    labelKey: 'workspace:console.levelInfo',
     colorDot: 'bg-blue-500',
   },
   warning: {
-    label: 'Warning',
+    labelKey: 'workspace:console.levelWarning',
     colorDot: 'bg-yellow-500',
   },
   error: {
-    label: 'Error',
+    labelKey: 'workspace:console.levelError',
     colorDot: 'bg-red-500',
   },
 }
 
-const formatOptions: { value: TimestampFormat; label: string }[] = [
+const formatOptions: { value: TimestampFormat; labelKey?: 'workspace:console.formatNone'; label?: string }[] = [
   { value: 'full', label: 'DD-MM-YY HH:MM:SS' },
   { value: 'time', label: 'HH:MM:SS' },
-  { value: 'none', label: 'None' },
+  { value: 'none', labelKey: 'workspace:console.formatNone' },
 ]
 
 const mapV4LevelToLogLevel = (level: RuntimeLogLevel): LogLevel => {
@@ -224,7 +231,8 @@ const PlcLogsFilters = memo(() => {
     [filteredLogs, plcLogs],
   )
 
-  const currentFormatLabel = formatOptions.find((opt) => opt.value === filters.timestampFormat)?.label || 'Full'
+  const currentFormatLabel =
+    formatOptions.find((opt) => opt.value === filters.timestampFormat)?.label ?? i18n.t('workspace:console.formatNone')
 
   return (
     <div className='relative'>
@@ -236,7 +244,7 @@ const PlcLogsFilters = memo(() => {
             type='button'
             onClick={() => setShowExportMenu(!showExportMenu)}
             className='flex h-7 w-fit select-none items-center gap-1 rounded-lg bg-neutral-100 px-2 transition-colors hover:bg-neutral-200 dark:bg-neutral-850 dark:hover:bg-neutral-900'
-            title='Export logs'
+            title={i18n.t('workspace:console.exportLogs')}
           >
             <Download className='h-3.5 w-3.5' />
           </button>
@@ -274,7 +282,7 @@ const PlcLogsFilters = memo(() => {
           )}
         >
           <Filter className='h-3.5 w-3.5' />
-          <span className='font-caption text-cp-base font-normal'>Filters</span>
+          <span className='font-caption text-cp-base font-normal'>{i18n.t('workspace:console.filters')}</span>
           {hasActiveFilters && (
             <span className='flex h-4 w-4 items-center justify-center rounded-full bg-white text-[10px] font-semibold text-brand'>
               {activeFiltersCount}
@@ -296,7 +304,7 @@ const PlcLogsFilters = memo(() => {
               <Search className='absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 stroke-neutral-400 dark:stroke-neutral-500' />
               <input
                 type='text'
-                placeholder='Search logs...'
+                placeholder={i18n.t('workspace:console.searchPlaceholder')}
                 value={filters.searchTerm}
                 onChange={(e) => workspaceActions.setPlcSearchTerm(e.target.value)}
                 className='h-[28px] w-full rounded-md border border-neutral-300 bg-white px-2 py-1 pl-8 pr-8 text-xs text-neutral-850 placeholder-neutral-400 outline-none focus:border-brand-medium-dark dark:border-neutral-850 dark:bg-neutral-950 dark:text-neutral-300 dark:placeholder-neutral-500'
@@ -314,7 +322,7 @@ const PlcLogsFilters = memo(() => {
             {/* Log Levels */}
             <div>
               <label className='mb-2 block text-xs font-medium text-neutral-850 dark:text-neutral-300'>
-                Log Levels
+                {i18n.t('workspace:console.logLevels')}
               </label>
               <div className='space-y-1.5'>
                 {(['debug', 'info', 'warning', 'error'] as LogLevel[]).map((level) => (
@@ -340,7 +348,7 @@ const PlcLogsFilters = memo(() => {
                     <div className='flex flex-1 items-center gap-2'>
                       <span className={cn('h-2 w-2 rounded-full', levelConfig[level].colorDot)} />
                       <span className='text-xs font-medium text-neutral-850 dark:text-neutral-300'>
-                        {levelConfig[level].label}
+                        {i18n.t(levelConfig[level].labelKey)}
                       </span>
                     </div>
                   </label>
@@ -352,7 +360,7 @@ const PlcLogsFilters = memo(() => {
             <div className='space-y-2 border-t border-neutral-200 pt-3 dark:border-neutral-800'>
               {/* Timestamp Format Dropdown */}
               <div className='flex items-center justify-between'>
-                <span className='text-xs font-medium text-neutral-850 dark:text-neutral-300'>Format</span>
+                <span className='text-xs font-medium text-neutral-850 dark:text-neutral-300'>{i18n.t('workspace:console.format')}</span>
                 <div className='relative'>
                   <button
                     onClick={() => setShowFormatMenu(!showFormatMenu)}
@@ -379,7 +387,7 @@ const PlcLogsFilters = memo(() => {
                               : 'text-neutral-850 dark:text-neutral-300',
                           )}
                         >
-                          {option.label}
+                          {option.labelKey ? i18n.t(option.labelKey) : option.label}
                         </button>
                       ))}
                     </div>

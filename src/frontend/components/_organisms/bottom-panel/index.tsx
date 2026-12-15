@@ -1,6 +1,7 @@
 import * as Tabs from '@radix-ui/react-tabs'
 import { ChevronUp, X } from 'lucide-react'
 
+import { i18n } from '../../../locales/i18n'
 import { cn } from '../../../utils/cn'
 import type { BottomPanelTab, BottomPanelTabId } from './tabs'
 
@@ -18,8 +19,8 @@ export const BottomPanelTabTrigger = ({ tab }: { tab: BottomPanelTab }) => (
 export const BottomPanelHideButton = ({ onHide }: { onHide: () => void }) => (
   <button
     type='button'
-    aria-label='Hide panel'
-    title='Hide panel (Ctrl+J)'
+    aria-label={i18n.t('workspace:chrome.bottomPanel.hide')}
+    title={i18n.t('workspace:chrome.bottomPanel.hideTitle')}
     onClick={onHide}
     className='flex h-6 w-6 items-center justify-center rounded text-neutral-500 hover:bg-neutral-100 hover:text-neutral-850 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 dark:hover:bg-neutral-900 dark:hover:text-neutral-200'
   >
@@ -37,7 +38,7 @@ type BottomPanelStripProps = {
 export const BottomPanelStrip = ({ tabs, onOpenTab, onReopen }: BottomPanelStripProps) => (
   <div
     role='toolbar'
-    aria-label='Bottom panel'
+    aria-label={i18n.t('workspace:chrome.bottomPanel.aria')}
     className='flex h-[26px] flex-none select-none items-center gap-0.5 rounded-md border border-neutral-200 bg-neutral-50 px-1.5 dark:border-neutral-800 dark:bg-neutral-950'
   >
     {tabs.map(({ id, label, Icon }) => (
@@ -53,8 +54,8 @@ export const BottomPanelStrip = ({ tabs, onOpenTab, onReopen }: BottomPanelStrip
     ))}
     <button
       type='button'
-      aria-label='Show panel'
-      title='Show panel (Ctrl+J)'
+      aria-label={i18n.t('workspace:chrome.bottomPanel.show')}
+      title={i18n.t('workspace:chrome.bottomPanel.showTitle')}
       onClick={onReopen}
       className={cn(
         'ml-auto flex h-5 w-6 items-center justify-center rounded text-neutral-500 hover:bg-neutral-100 hover:text-neutral-850',

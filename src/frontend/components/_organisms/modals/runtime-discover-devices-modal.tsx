@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { DiscoveredRuntimeDevice } from '../../../../middleware/shared/ports'
 import { useRuntime } from '../../../../middleware/shared/providers'
+import { i18n } from '../../../locales/i18n'
 import { useOpenPLCStore } from '../../../store'
 import { cn } from '../../../utils/cn'
 import { Modal, ModalContent, ModalTitle } from '../../_molecules/modal'
@@ -28,7 +29,7 @@ const RuntimeDiscoverDevicesModal = () => {
 
     const myScanId = ++scanIdRef.current
     if (!runtime.discoverDevices) {
-      setError('Device discovery is not supported by this platform.')
+      setError(i18n.t('workspace:modals.runtimeDiscover.notSupported'))
       setPhase('done')
       return
     }
@@ -37,7 +38,7 @@ const RuntimeDiscoverDevicesModal = () => {
     if (myScanId !== scanIdRef.current) return
 
     if (!result.success) {
-      setError(result.error || 'Discovery failed')
+      setError(result.error || i18n.t('workspace:modals.runtimeDiscover.discoveryFailed'))
       setPhase('done')
       return
     }
@@ -100,10 +101,15 @@ const RuntimeDiscoverDevicesModal = () => {
 
   const headline =
     phase === 'scanning'
-      ? 'Searching devices...'
+      ? i18n.t('workspace:modals.runtimeDiscover.searching')
       : devices.length === 0
-        ? 'No devices found'
-        : `Found ${devices.length} device${devices.length === 1 ? '' : 's'}`
+        ? i18n.t('workspace:modals.runtimeDiscover.noDevicesFound')
+        : i18n.t(
+            devices.length === 1
+              ? 'workspace:modals.runtimeDiscover.foundOne'
+              : 'workspace:modals.runtimeDiscover.foundMany',
+            { n: devices.length },
+          )
 
   return (
     <Modal
@@ -114,10 +120,12 @@ const RuntimeDiscoverDevicesModal = () => {
       }}
     >
       <ModalContent className='flex h-[480px] w-[480px] select-none flex-col rounded-lg p-6'>
-        <ModalTitle className='mb-2 text-xl font-semibold'>Search for Devices</ModalTitle>
+        <ModalTitle className='mb-2 text-xl font-semibold'>
+          {i18n.t('workspace:modals.runtimeDiscover.title')}
+        </ModalTitle>
 
         <p className='mb-4 text-sm text-neutral-600 dark:text-neutral-400'>
-          Broadcasting on the local network to find OpenPLC runtime devices.
+          {i18n.t('workspace:modals.runtimeDiscover.intro')}
         </p>
 
         <div className='mb-3 flex items-center justify-between'>
@@ -133,14 +141,16 @@ const RuntimeDiscoverDevicesModal = () => {
             disabled={phase === 'scanning'}
             className='rounded-md bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-1000 hover:bg-neutral-200 disabled:opacity-50 dark:bg-neutral-850 dark:text-neutral-100'
           >
-            Rescan
+            {i18n.t('workspace:modals.runtimeDiscover.rescan')}
           </button>
         </div>
 
         <div className='flex-1 overflow-auto rounded-md border border-neutral-200 dark:border-neutral-800'>
           {devices.length === 0 ? (
             <div className='flex h-full items-center justify-center text-sm text-neutral-500 dark:text-neutral-400'>
-              {phase === 'scanning' ? 'Waiting for responses...' : 'No devices replied.'}
+              {phase === 'scanning'
+                ? i18n.t('workspace:modals.runtimeDiscover.waiting')
+                : i18n.t('workspace:modals.runtimeDiscover.noReplies')}
             </div>
           ) : (
             <ul className='divide-y divide-neutral-200 dark:divide-neutral-800'>
@@ -162,7 +172,7 @@ const RuntimeDiscoverDevicesModal = () => {
                       <span
                         className={cn('text-neutral-950 dark:text-white', isSelected ? 'font-bold' : 'font-medium')}
                       >
-                        {device.hostname || '(unknown host)'}
+                        {device.hostname || i18n.t('workspace:modals.runtimeDiscover.unknownHost')}
                       </span>
                       <span
                         className={cn(
