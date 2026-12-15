@@ -138,10 +138,10 @@ const ActionTile = forwardRef<HTMLButtonElement, ActionTileProps>(
 )
 ActionTile.displayName = 'ActionTile'
 
-const POU_TYPE_LABEL: Record<string, string> = {
-  program: 'Program',
-  function: 'Function',
-  'function-block': 'Function block',
+const POU_TYPE_LABEL: Record<string, 'workspace:variablesEditor.typeProgram' | 'workspace:variablesEditor.typeFunction' | 'workspace:variablesEditor.typeFunctionBlock'> = {
+  program: 'workspace:variablesEditor.typeProgram',
+  function: 'workspace:variablesEditor.typeFunction',
+  'function-block': 'workspace:variablesEditor.typeFunctionBlock',
 }
 
 const VariablesEditor = ({ name: propName, isActive: _isActive = true }: VariablesEditorProps = {}) => {
@@ -1321,7 +1321,7 @@ const VariablesEditor = ({ name: propName, isActive: _isActive = true }: Variabl
                   >
                     <p className='font-semibold text-neutral-850 dark:text-neutral-300'>
                       {editor.meta.name}{' '}
-                      <span className='font-normal text-neutral-500'>· {POU_TYPE_LABEL[pou?.pouType ?? ''] ?? ''}</span>
+                      <span className='font-normal text-neutral-500'>· {POU_TYPE_LABEL[pou?.pouType ?? ''] ? i18n.t(POU_TYPE_LABEL[pou?.pouType ?? ''] ?? 'workspace:variablesEditor.typeProgram') : ''}</span>
                     </p>
                     <textarea
                       aria-label={i18n.t('workspace:variablesEditor.pouDescription')}

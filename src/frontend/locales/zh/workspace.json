@@ -110,7 +110,8 @@
     "library": "库",
     "searchPlaceholder": "搜索",
     "userDefinedPOUs": "用户自定义 POU",
-    "manageLibraries": "+ 管理库…"
+    "manageLibraries": "+ 管理库…",
+    "noFileSelected": "未选择文件"
   },
   "modals": {
     "delete": {
@@ -555,7 +556,8 @@
     "deleteProject": "删除项目",
     "loadingCloud": "正在加载云端项目",
     "uploadedTitle": "已上传到 Autonomy Edge",
-    "uploadedDesc": "{{name}} 现在位于你的账号中。本机上的副本保持不变。"
+    "uploadedDesc": "{{name}} 现在位于你的账号中。本机上的副本保持不变。",
+    "heading": "项目"
   },
   "projectFilterBar": {
     "orderBy": "排序方式",
@@ -724,6 +726,19 @@
     "referencesMany": "删除它同时会移除这些外部引用。是否继续？",
     "delete": "删除",
     "cancel": "取消",
-    "errorPrefix": "错误：{{error}}"
+    "errorPrefix": "错误：{{error}}",
+    "typeProgram": "程序",
+    "typeFunction": "函数",
+    "typeFunctionBlock": "功能块"
+  },
+  "bottomPanel": {
+    "console": "控制台",
+    "debugger": "调试器",
+    "search": "搜索",
+    "plcLogs": "PLC 日志"
+  },
+  "resolution": {
+    "rotate": "请旋转你的设备。",
+    "unsupported": "此应用不支持移动设备。你可以尝试在台式机、笔记本电脑或平板上使用 OpenPLC Web Editor。"
   }
 }

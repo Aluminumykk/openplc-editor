@@ -200,7 +200,7 @@ const DisplayRecentProjects = ({
       {...props}
     >
       <h2 className='mb-6 flex  cursor-default justify-start font-caption text-xl font-medium text-neutral-1000 dark:text-white'>
-        Projects
+        {i18n.t('workspace:recentProjects.heading')}
       </h2>
       <div className='scroll-area flex min-h-0 w-full flex-1 flex-wrap content-start gap-[25px] overflow-y-auto pb-2'>
         {entries.map((entry) => {

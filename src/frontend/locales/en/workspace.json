@@ -110,7 +110,8 @@
     "library": "Library",
     "searchPlaceholder": "Search",
     "userDefinedPOUs": "User-defined POUs",
-    "manageLibraries": "+ Manage libraries…"
+    "manageLibraries": "+ Manage libraries…",
+    "noFileSelected": "No file selected"
   },
   "modals": {
     "delete": {
@@ -555,7 +556,8 @@
     "deleteProject": "Delete project",
     "loadingCloud": "Loading cloud projects",
     "uploadedTitle": "Uploaded to Autonomy Edge",
-    "uploadedDesc": "{{name}} is now on your account. The copy on this computer is unchanged."
+    "uploadedDesc": "{{name}} is now on your account. The copy on this computer is unchanged.",
+    "heading": "Projects"
   },
   "projectFilterBar": {
     "orderBy": "Order by",
@@ -724,6 +726,19 @@
     "referencesMany": " Deleting it will also remove those external references. Continue?",
     "delete": "Delete",
     "cancel": "Cancel",
-    "errorPrefix": "Error: {{error}}"
+    "errorPrefix": "Error: {{error}}",
+    "typeProgram": "Program",
+    "typeFunction": "Function",
+    "typeFunctionBlock": "Function block"
+  },
+  "bottomPanel": {
+    "console": "Console",
+    "debugger": "Debugger",
+    "search": "Search",
+    "plcLogs": "PLC Logs"
+  },
+  "resolution": {
+    "rotate": "Please rotate your device.",
+    "unsupported": "This application isn't supported on mobile devices. You can try the OpenPLC Web Editor on a desktop, laptop, or tablet."
   }
 }

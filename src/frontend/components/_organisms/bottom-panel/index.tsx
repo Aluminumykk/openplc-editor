@@ -11,7 +11,7 @@ export const BottomPanelTabTrigger = ({ tab }: { tab: BottomPanelTab }) => (
     value={tab.id}
     className='h-7 select-none border-b-2 border-transparent px-0.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 transition-colors hover:text-neutral-850 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 data-[state=active]:border-blue-500 data-[state=active]:text-neutral-950 dark:text-neutral-500 dark:hover:text-neutral-200 dark:data-[state=active]:text-neutral-100'
   >
-    {tab.label}
+    {i18n.t(tab.label)}
   </Tabs.Trigger>
 )
 
@@ -49,7 +49,7 @@ export const BottomPanelStrip = ({ tabs, onOpenTab, onReopen }: BottomPanelStrip
         className='flex h-5 items-center gap-1.5 rounded px-2 text-[11px] font-medium text-neutral-500 hover:bg-neutral-100 hover:text-neutral-850 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 dark:hover:bg-neutral-900 dark:hover:text-neutral-200'
       >
         <Icon className='h-3.5 w-3.5' strokeWidth={1.8} aria-hidden />
-        {label}
+        {i18n.t(label)}
       </button>
     ))}
     <button

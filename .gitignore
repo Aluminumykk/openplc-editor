@@ -26,6 +26,8 @@ release/relay
 release/yowasp-clang
 release/hmi-objects
 release/package-trust
+# 纯静态 web SPA 构建产物（npm run build:web）
+release/web
 configs/dll
 
 .idea

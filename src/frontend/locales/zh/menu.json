@@ -81,5 +81,6 @@
       "about": "关于"
     }
   },
-  "recent": "最近"
+  "recent": "最近",
+  "noRecentProjects": "暂无最近项目"
 }

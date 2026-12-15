@@ -72,7 +72,11 @@ const ProjectFilterBar: React.FC<ProjectFilterBarProps> = ({ setSearchFilterValu
               className='group flex h-full w-full max-w-28 flex-1 items-center justify-around rounded-md'
             >
               <span className='whitespace-nowrap font-caption text-base font-normal text-black dark:text-white'>
-                {projectFilter}
+                {i18n.t(
+                  projectFilter === 'Recent'
+                    ? 'workspace:projectFilterBar.recent'
+                    : 'workspace:projectFilterBar.name',
+                )}
               </span>
               <ArrowIcon
                 size='md'
