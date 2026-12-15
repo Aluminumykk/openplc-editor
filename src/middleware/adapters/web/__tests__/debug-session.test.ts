@@ -4,8 +4,9 @@
  * 假会话注入（与 compiler-adapter / simulator-adapter 测试同风格）。覆盖：
  * 启动（前置独占顺序 / 会话入参 / debugBegin）、单步推进、步过、步出、
  * 继续到 completed、断点同步序列（当前文件生效 / 跨文件只记录 / 停点
- * 文件变化重同步）、行映射（手写源 + 真实转译器输出）、编译失败 reject、
- * 会话死清理、evaluate、stop、订阅退订。
+ * 文件变化重同步 / 下发换算后的拼接源行号）、行映射与坐标换算（手写源
+ * 正反换算 + 真实转译器输出对齐）、编译失败 reject、会话死清理、
+ * evaluate、stop、订阅退订。
  */
 
 import type { PLCProjectData } from '../../../shared/ports/types'
@@ -147,11 +148,17 @@ function createFakeSession(): FakeSession {
 // ---------------------------------------------------------------------------
 
 /**
- * 手写拼接源（与转译器输出同构）：
+ * 手写拼接源（与转译器输出同构），POU 带 VAR 块（编辑器模型只含 body，
+ * PROGRAM 头/VAR 块不在编辑器里）：
+ *
  *   1 TYPE / 2 成员 / 3 END_TYPE / 4 空行（分隔，归 Types 节）
- *   5 PROGRAM Helper / 6 体 / 7 END_PROGRAM / 8 空行
- *   9 PROGRAM Main / 10 体 / 11 END_PROGRAM / 12 空行
- *   13 CONFIGURATION Config0 / 14 END_CONFIGURATION
+ *   5 PROGRAM Helper / 6-8 VAR 块 / 9 空行 / 10 H := 1; / 11 END_PROGRAM / 12 空行
+ *   13 PROGRAM Main / 14-17 VAR 块 / 18 空行 / 19 X := X + 1; / 20 Y := 2; / 21 END_PROGRAM / 22 空行
+ *   23 CONFIGURATION Config0 / 24 END_CONFIGURATION
+ *
+ * 节与 bodyOffset：Types(1-4, bodyOffset 1)、Helper(5-12, END_VAR@8 → body@10,
+ * bodyOffset 5)、Main(13-22, END_VAR@17 → body@19, bodyOffset 6)、
+ * Configuration(23-24, 空 body → null)。
  */
 const SOURCE = [
   'TYPE',
@@ -159,11 +166,21 @@ const SOURCE = [
   'END_TYPE',
   '',
   'PROGRAM Helper',
+  '  VAR',
+  '    H : INT;',
+  '  END_VAR',
+  '',
   '  H := 1;',
   'END_PROGRAM',
   '',
   'PROGRAM Main',
-  '  X := 1;',
+  '  VAR',
+  '    X : INT;',
+  '    Y : INT;',
+  '  END_VAR',
+  '',
+  '  X := X + 1;',
+  '  Y := 2;',
   'END_PROGRAM',
   '',
   'CONFIGURATION Config0',
@@ -305,34 +322,34 @@ describe('start', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 步进
+// 步进（state.line 为编辑器坐标）
 // ---------------------------------------------------------------------------
 
 describe('步进', () => {
-  it('单步推进：state 取节内坐标（拼接 10 行 → Main 节内 2 行）', async () => {
+  it('单步推进：拼接 19 行（Main body 首行）→ 编辑器 1 行', async () => {
     const { session, fake } = createHarness()
     await session.start()
-    fake.queue({ cycle: 1, line: 10, column: 3, completed: false })
+    fake.queue({ cycle: 1, line: 19, column: 3, completed: false })
     const state = await session.step()
-    expect(state).toEqual({ active: true, stopped: true, line: 2, file: 'Main', cycle: 1 })
+    expect(state).toEqual({ active: true, stopped: true, line: 1, file: 'Main', cycle: 1 })
   })
 
-  it('步过调 debugStepOver（拼接 6 行 → Helper 节内 2 行）', async () => {
+  it('步过调 debugStepOver：拼接 10 行（Helper body 首行）→ 编辑器 1 行', async () => {
     const { session, fake } = createHarness()
     await session.start()
-    fake.queue({ cycle: 2, line: 6, column: 1, completed: false })
+    fake.queue({ cycle: 2, line: 10, column: 1, completed: false })
     const state = await session.stepOver()
     expect(fake.calls).toContain('debugStepOver')
-    expect(state).toMatchObject({ stopped: true, line: 2, file: 'Helper', cycle: 2 })
+    expect(state).toMatchObject({ stopped: true, line: 1, file: 'Helper', cycle: 2 })
   })
 
-  it('步出调 debugStepOut', async () => {
+  it('步出调 debugStepOut：拼接 20 行（Main body 第 2 行）→ 编辑器 2 行', async () => {
     const { session, fake } = createHarness()
     await session.start()
-    fake.queue({ cycle: 3, line: 7, column: 1, completed: false })
+    fake.queue({ cycle: 3, line: 20, column: 1, completed: false })
     const state = await session.stepOut()
     expect(fake.calls).toContain('debugStepOut')
-    expect(state).toMatchObject({ stopped: true, line: 3, file: 'Helper', cycle: 3 })
+    expect(state).toMatchObject({ stopped: true, line: 2, file: 'Main', cycle: 3 })
   })
 
   it('继续到 completed：stopped=false，line/file 清空', async () => {
@@ -347,9 +364,9 @@ describe('步进', () => {
   it('继续停在断点：stopped=true', async () => {
     const { session, fake } = createHarness()
     await session.start()
-    fake.queue({ cycle: 5, line: 10, column: 3, completed: false })
+    fake.queue({ cycle: 5, line: 19, column: 3, completed: false })
     const state = await session.resume()
-    expect(state).toMatchObject({ stopped: true, line: 2, file: 'Main', cycle: 5 })
+    expect(state).toMatchObject({ stopped: true, line: 1, file: 'Main', cycle: 5 })
   })
 
   it('completed 后再步进：自动开始新扫描（无额外守卫）', async () => {
@@ -357,7 +374,7 @@ describe('步进', () => {
     await session.start()
     fake.queue({ cycle: 6, line: null, column: null, completed: true })
     await session.resume()
-    fake.queue({ cycle: 7, line: 10, column: 3, completed: false })
+    fake.queue({ cycle: 7, line: 19, column: 3, completed: false })
     const state = await session.step()
     expect(state).toMatchObject({ stopped: true, cycle: 7, file: 'Main' })
   })
@@ -378,24 +395,31 @@ describe('步进', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 断点同步
+// 断点（对外编辑器坐标；下发换算成拼接源行号）
 // ---------------------------------------------------------------------------
 
 describe('断点', () => {
-  it('toggle 增/删并返回新状态；同步 = 全清 + 重加（节内 2 行 → 拼接 10 行）', async () => {
+  it('toggle 增/删并返回新状态；下发的是换算后的拼接源行（编辑器 1 行 → 拼接 19 行）', async () => {
     const { session, fake } = createHarness()
     await session.start()
     fake.calls.length = 0
 
-    expect(session.toggleBreakpoint(2, 'Main')).toBe(true)
+    expect(session.toggleBreakpoint(1, 'Main')).toBe(true)
     await flush()
-    expect(fake.added).toEqual([10])
-    expect(fake.calls).toEqual(['debugClearBreakpoints', 'debugAddBreakpoint:10'])
+    expect(fake.added).toEqual([19])
+    expect(fake.calls).toEqual(['debugClearBreakpoints', 'debugAddBreakpoint:19'])
 
-    expect(session.toggleBreakpoint(2, 'Main')).toBe(false)
+    expect(session.toggleBreakpoint(1, 'Main')).toBe(false)
     await flush()
     expect(fake.calls.slice(-1)).toEqual(['debugClearBreakpoints'])
     expect(session.getBreakpoints()).toEqual([])
+  })
+
+  it('getBreakpoints 返回编辑器坐标', async () => {
+    const { session } = createHarness()
+    await session.start()
+    session.toggleBreakpoint(2, 'Main')
+    expect(session.getBreakpoints()).toEqual([{ file: 'Main', line: 2 }])
   })
 
   it('跨文件断点只记录不下发（v1）；会话停到该文件时重同步生效', async () => {
@@ -408,10 +432,10 @@ describe('断点', () => {
     expect(fake.added).toEqual([])
     expect(session.getBreakpoints()).toEqual([{ file: 'Helper', line: 1 }])
 
-    // 停进 Helper（拼接 6 行）→ 文件变化触发重同步，Helper 断点（拼接 5 行）生效。
-    fake.queue({ cycle: 1, line: 6, column: 1, completed: false })
+    // 停进 Helper（拼接 10 行）→ 文件变化触发重同步，Helper 断点（拼接 10 行）生效。
+    fake.queue({ cycle: 1, line: 10, column: 1, completed: false })
     await session.step()
-    expect(fake.added).toEqual([5])
+    expect(fake.added).toEqual([10])
   })
 
   it('非法入参不入清单', () => {
@@ -425,7 +449,7 @@ describe('断点', () => {
   it('clearAllBreakpoints：清清单并清会话断点', async () => {
     const { session, fake } = createHarness()
     await session.start()
-    session.toggleBreakpoint(2, 'Main')
+    session.toggleBreakpoint(1, 'Main')
     await flush()
     await session.clearAllBreakpoints()
     expect(session.getBreakpoints()).toEqual([])
@@ -434,12 +458,66 @@ describe('断点', () => {
 
   it('断点跨 stop/start 保留：start 时重同步', async () => {
     const { session, fake } = createHarness()
-    session.toggleBreakpoint(2, 'Main')
+    session.toggleBreakpoint(1, 'Main')
     await session.start()
-    expect(fake.added).toEqual([10])
+    expect(fake.added).toEqual([19])
     await session.stop()
     await session.start()
-    expect(fake.added).toEqual([10, 10])
+    expect(fake.added).toEqual([19, 19])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 坐标换算（编辑器 ↔ 会话/拼接源）
+// ---------------------------------------------------------------------------
+
+describe('坐标换算', () => {
+  it('正反换算：Main body（拼接 19-20）↔ 编辑器 1-2；Helper body（拼接 10）↔ 编辑器 1', async () => {
+    const { session } = createHarness()
+    await session.start()
+    expect(session.editorLineToSessionLine('Main', 1)).toBe(19)
+    expect(session.editorLineToSessionLine('Main', 2)).toBe(20)
+    expect(session.editorLineToSessionLine('Helper', 1)).toBe(10)
+    expect(session.sessionLineToEditorLine('Main', 19)).toBe(1)
+    expect(session.sessionLineToEditorLine('Main', 20)).toBe(2)
+    expect(session.sessionLineToEditorLine('Helper', 10)).toBe(1)
+  })
+
+  it('签名/VAR 区与节外行号 → null', async () => {
+    const { session } = createHarness()
+    await session.start()
+    // Main 节 13-22：13=PROGRAM 头、17=END_VAR、18=空行，都在 body 之前。
+    expect(session.sessionLineToEditorLine('Main', 13)).toBeNull()
+    expect(session.sessionLineToEditorLine('Main', 17)).toBeNull()
+    expect(session.sessionLineToEditorLine('Main', 18)).toBeNull()
+    // 节外：12 属 Helper 节、23 属 Configuration 节。
+    expect(session.sessionLineToEditorLine('Main', 12)).toBeNull()
+    expect(session.sessionLineToEditorLine('Main', 23)).toBeNull()
+  })
+
+  it('编辑器行号越界 / 非法 → null', async () => {
+    const { session } = createHarness()
+    await session.start()
+    expect(session.editorLineToSessionLine('Main', 0)).toBeNull()
+    expect(session.editorLineToSessionLine('Main', -1)).toBeNull()
+    expect(session.editorLineToSessionLine('Main', 1.5)).toBeNull()
+    // 13+6+99-1=117 越过节末（22），不得落进别的节。
+    expect(session.editorLineToSessionLine('Main', 99)).toBeNull()
+  })
+
+  it('无 bodyOffset 的节（空 body 的 Configuration / 未知文件）→ null', async () => {
+    const { session } = createHarness()
+    await session.start()
+    expect(session.editorLineToSessionLine('Configuration', 1)).toBeNull()
+    expect(session.sessionLineToEditorLine('Configuration', 23)).toBeNull()
+    expect(session.editorLineToSessionLine('Ghost', 1)).toBeNull()
+    expect(session.sessionLineToEditorLine('Ghost', 19)).toBeNull()
+  })
+
+  it('未启动（无节映射）→ null', () => {
+    const { session } = createHarness()
+    expect(session.editorLineToSessionLine('Main', 1)).toBeNull()
+    expect(session.sessionLineToEditorLine('Main', 19)).toBeNull()
   })
 })
 
@@ -448,7 +526,7 @@ describe('断点', () => {
 // ---------------------------------------------------------------------------
 
 describe('行映射', () => {
-  it('与 resolveProjectContext 的真实输出对齐：POU 体行 → 正确节与节内行号', async () => {
+  it('与 resolveProjectContext 的真实输出对齐：POU 体行 → 正确节与编辑器行号', async () => {
     const projectData: PLCProjectData = {
       dataTypes: [],
       pous: [
@@ -498,11 +576,16 @@ describe('行映射', () => {
     await session.start()
     expect(session.getState().file).toBe('Main')
 
+    // body 首行（两个 POU 的 body 都只有一行）→ 编辑器行号恒为 1。
     fake.queue({ cycle: 1, line: mainBody, column: 1, completed: false })
-    expect(await session.step()).toMatchObject({ file: 'Main', line: mainBody - mainStart + 1 })
+    expect(await session.step()).toMatchObject({ file: 'Main', line: 1 })
 
     fake.queue({ cycle: 2, line: helperBody, column: 1, completed: false })
-    expect(await session.step()).toMatchObject({ file: 'Helper', line: helperBody - helperStart + 1 })
+    expect(await session.step()).toMatchObject({ file: 'Helper', line: 1 })
+
+    // 换算函数与真实节映射自洽：编辑器 1 行 ↔ body 首行。
+    expect(session.editorLineToSessionLine('Main', 1)).toBe(mainBody)
+    expect(session.sessionLineToEditorLine('Helper', helperBody)).toBe(1)
   })
 })
 

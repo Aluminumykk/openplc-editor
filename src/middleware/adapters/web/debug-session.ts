@@ -12,11 +12,15 @@
  *   关键字（转译器保证正文缩进 ≥2 空格，列 0 关键字只可能是节边界；
  *   CONFIGURATION 内部的 `    PROGRAM …` 实例行带缩进，不会误判），
  *   `locateLine` 对节起始行二分定位，返回 {file, line}（line 为节内行号）。
- * - 坐标系约定：对外暴露的行号（state.line、toggleBreakpoint 的 line、
- *   getBreakpoints 的 line）一律是「节内行号」；rbcpp 的拼接源行号只存在
- *   于会话内部（步进结果与断点下发在边界处互换坐标）。
- * - 断点（v1）：清单记录 {file, line}；每次 toggle 后全清重加（wasm 会话
- *   只有全清/单加接口）。仅当前调试文件（state.file）的断点真正下发；
+ * - 坐标系约定：编辑器 POU 模型只含函数体（PROGRAM 头/VAR 块由编辑器的
+ *   变量表另行渲染），所以对外暴露的行号（state.line、toggleBreakpoint 的
+ *   line、getBreakpoints 的 line）一律是「编辑器行号」（body 首行 = 1）。
+ *   每节记录 bodyOffset（body 起始行距节起始行的距离，节起始行 = 0），
+ *   编辑器行号 ↔ 节行号 ↔ 拼接源行号（rbcpp 坐标）经 bodyOffset 在边界
+ *   互换；后两个坐标空间不对外暴露。
+ * - 断点（v1）：清单记录 {file, 编辑器行号}；每次 toggle 后全清重加（wasm
+ *   会话只有全清/单加接口），下发时换算成拼接源行号。仅当前调试文件
+ *   （state.file）的断点真正下发；
  *   跨文件断点只记录（getBreakpoints 可见），会话停到该文件时随重同步
  *   自动生效——全文件断点同时生效留待 v2。
  * - 前置独占：start 前仿真在跑先停、调试端口已连先断（默认实现取
@@ -38,7 +42,7 @@ export interface StatementDebugState {
   active: boolean
   /** 停在语句边界等待指令（周期跑完 completed 后 false）。 */
   stopped: boolean
-  /** 当前停点：state.file 节内的行号；未停点或定位不到为 null。 */
+  /** 当前停点：编辑器行号（state.file 的 POU 模型内行号，body 首行 = 1）；未停点或定位不到为 null。 */
   line: number | null
   /** 当前停点所在节（文件）名；未停点或定位不到为 null。 */
   file: string | null
@@ -57,10 +61,15 @@ export interface WebDebugSession {
   stepOver(): Promise<StatementDebugState>
   stepOut(): Promise<StatementDebugState>
   resume(): Promise<StatementDebugState>
-  /** 增/删断点（同 file+line 再 toggle 即删）；返回增删后的「已设置」状态。 */
+  /** 增/删断点（同 file+line 再 toggle 即删）；line 为编辑器行号；返回增删后的「已设置」状态。 */
   toggleBreakpoint(line: number, file: string): boolean
+  /** 断点清单（line 为编辑器行号）。 */
   getBreakpoints(): Array<{ file: string; line: number }>
   clearAllBreakpoints(): Promise<void>
+  /** 编辑器行号 → 会话（拼接源）行号；null = 无 bodyOffset 信息 / 越界。 */
+  editorLineToSessionLine(file: string, editorLine: number): number | null
+  /** 会话（拼接源）行号 → 编辑器行号；null = 无 bodyOffset 信息 / 越界。 */
+  sessionLineToEditorLine(file: string, sessionLine: number): number | null
   evaluate(expr: string): Promise<{ ok: boolean; value?: unknown; error?: string }>
   /** 订阅状态变化；返回退订函数。 */
   onStateChange(cb: (s: StatementDebugState) => void): () => void
@@ -76,6 +85,15 @@ interface SourceSection {
   file: string
   /** 节起始行（1 起，拼接源坐标）。 */
   startLine: number
+  /** 节结束行（1 起，拼接源坐标；= 下一节起始行 - 1，或源末行）。 */
+  endLine: number
+  /**
+   * body 起始行距节起始行的距离（节起始行 = 0）；null = 无 body（空 body
+   * 或无法定位）。规则：最后一个 END_VAR（不区分大小写、行首可选空白）之后
+   * 的首个非空行；节内无 END_VAR（POU 无变量声明）时退到签名行（节起始行）
+   * 之后的首个非空行；该行已是节结束标记（END_* 等）或不存在 → null。
+   */
+  bodyOffset: number | null
 }
 
 const TYPES_SECTION = 'Types'
@@ -89,22 +107,64 @@ const CONFIGURATION_SECTION = 'Configuration'
  */
 function buildSourceMap(source: string): SourceSection[] {
   const lines = source.split('\n')
-  const sections: SourceSection[] = []
+  const starts: Array<{ file: string; startLine: number }> = []
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]
     const startLine = index + 1
     if (/^TYPE\s*$/.test(line)) {
-      sections.push({ file: TYPES_SECTION, startLine })
+      starts.push({ file: TYPES_SECTION, startLine })
     } else if (/^CONFIGURATION\s/.test(line)) {
-      sections.push({ file: CONFIGURATION_SECTION, startLine })
+      starts.push({ file: CONFIGURATION_SECTION, startLine })
     } else {
       const match = /^(PROGRAM|FUNCTION_BLOCK|FUNCTION)\s+(\S+)/.exec(line)
       if (match !== null) {
-        sections.push({ file: match[2], startLine })
+        starts.push({ file: match[2], startLine })
       }
     }
   }
+
+  const sections: SourceSection[] = []
+  for (let index = 0; index < starts.length; index += 1) {
+    const startLine = starts[index].startLine
+    const endLine = index + 1 < starts.length ? starts[index + 1].startLine - 1 : lines.length
+    sections.push({
+      file: starts[index].file,
+      startLine,
+      endLine,
+      bodyOffset: computeBodyOffset(lines, startLine, endLine),
+    })
+  }
   return sections
+}
+
+const END_VAR_LINE_RE = /^\s*END_VAR\s*$/i
+const SECTION_END_MARKER_RE = /^END_/
+
+/**
+ * body 起始行距节起始行的距离（节起始行 = 0）；null = 无 body。
+ * 从后往前找最后一个 END_VAR（不区分大小写、行首可选空白）；找到则 body
+ * 起始 = 其后首个非空行，没找到（POU 无变量声明）则从签名行（节起始行）
+ * 的下一行起找。首个非空行已是节结束标记（END_PROGRAM 等列 0 行——正文
+ * 被转译器保证缩进 ≥2 空格，列 0 的 END_* 只可能是结束标记）或不存在 →
+ * 空 body，返回 null。
+ */
+function computeBodyOffset(lines: string[], startLine: number, endLine: number): number | null {
+  let endVarLine = 0
+  for (let lineNo = endLine; lineNo >= startLine; lineNo -= 1) {
+    if (END_VAR_LINE_RE.test(lines[lineNo - 1])) {
+      endVarLine = lineNo
+      break
+    }
+  }
+  const scanFrom = endVarLine > 0 ? endVarLine + 1 : startLine + 1
+  for (let lineNo = scanFrom; lineNo <= endLine; lineNo += 1) {
+    const text = lines[lineNo - 1]
+    if (text.trim() === '') {
+      continue
+    }
+    return SECTION_END_MARKER_RE.test(text) ? null : lineNo - startLine
+  }
+  return null
 }
 
 /**
@@ -227,14 +287,28 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
     return new Error(message)
   }
 
-  /** 节内行号 → 拼接源行号；文件不在映射或行号越界返回 null。 */
-  const toCombinedLine = (file: string, line: number): number | null => {
+  /** 编辑器行号 → 拼接源行号（会话坐标）；文件不在映射 / 无 body / 越界返回 null。 */
+  const toCombinedLine = (file: string, editorLine: number): number | null => {
     const section = sections.find((candidate) => candidate.file === file)
-    if (section === undefined || !Number.isInteger(line) || line < 1) {
+    if (section === undefined || section.bodyOffset === null) {
       return null
     }
-    const combined = section.startLine + line - 1
-    return combined >= 1 && combined <= totalLines ? combined : null
+    if (!Number.isInteger(editorLine) || editorLine < 1) {
+      return null
+    }
+    const combined = section.startLine + section.bodyOffset + editorLine - 1
+    // 以节末为界：过大的行号不得落进下一节的地盘。
+    return combined <= section.endLine ? combined : null
+  }
+
+  /** 节行号 → 编辑器行号；无 body / 节行号落在签名或 VAR 区（编辑器行号 < 1）返回 null。 */
+  const toEditorLine = (file: string, sectionLine: number): number | null => {
+    const section = sections.find((candidate) => candidate.file === file)
+    if (section === undefined || section.bodyOffset === null) {
+      return null
+    }
+    const editorLine = sectionLine - section.bodyOffset
+    return editorLine >= 1 ? editorLine : null
   }
 
   /**
@@ -360,13 +434,15 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
       return setState({ ...idleState(), error: errorMessage(error) })
     }
     const located = locateLine(sections, totalLines, result.line ?? 0)
+    const editorLine =
+      located.file !== null && located.line !== null ? toEditorLine(located.file, located.line) : null
     const previousFile = state.file
     setState({
       active: true,
       // completed=true：周期跑完（rbcpp 此时 line=null），stopped=false，
       // 可再 resume 或 stop；下一次步进会自动开始新扫描周期。
       stopped: !result.completed,
-      line: located.line,
+      line: editorLine,
       file: located.file,
       cycle: result.cycle,
     })
@@ -424,6 +500,22 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
     }
   }
 
+  function editorLineToSessionLine(file: string, editorLine: number): number | null {
+    return toCombinedLine(file, editorLine)
+  }
+
+  function sessionLineToEditorLine(file: string, sessionLine: number): number | null {
+    const section = sections.find((candidate) => candidate.file === file)
+    if (section === undefined || section.bodyOffset === null) {
+      return null
+    }
+    if (!Number.isInteger(sessionLine) || sessionLine < section.startLine || sessionLine > section.endLine) {
+      return null
+    }
+    const editorLine = sessionLine - section.startLine + 1 - section.bodyOffset
+    return editorLine >= 1 ? editorLine : null
+  }
+
   function getState(): StatementDebugState {
     return { ...state }
   }
@@ -447,6 +539,8 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
     getBreakpoints,
     clearAllBreakpoints,
     evaluate,
+    editorLineToSessionLine,
+    sessionLineToEditorLine,
     onStateChange,
   }
 }
