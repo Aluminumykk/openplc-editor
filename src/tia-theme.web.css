@@ -3,17 +3,24 @@
  *
  * 机制：上游界面色全走 CSS 变量 --primary-*（globals.css :root 定义、tailwind
  * brand 色与标题栏引用），这里在同等优先级于 :root 覆盖变量，即完成全局换色，
- * 零组件改动、零共享面 diff。参考西门子 TIA Portal V16+ 的签名配色：
- * 深藏青（petrol navy）骨架 + 浅灰工作区 + 白色内容区。
+ * 零组件改动、零共享面 diff。
  *
- * 注意：此文件必须在 tailwind/globals 之后引入（App.web.tsx 里 import 顺序保证）。
+ * 色板来源：用户从 TIA Portal 实测取色（2026-12-15，两轮校正）——
+ *   骨架 #2D354D 石板蓝（用户明确不用炭黑做应用骨架）、
+ *   边框 #ACACAC 中灰（TIA 面板边框实测色）、
+ *   标题栏 #1C1C1C 炭黑（仅标题栏保留，见文件尾规则）、
+ *   内容区 #FFFFFF（默认即白）。
  */
 
 :root {
-  /* TIA 藏青主色板（替代 OpenPLC 默认的 #011e4b 近黑蓝） */
-  --primary-dark: #00283f; /* 标题栏/面包屑/侧栏条 TIA petrol navy */
-  --primary-medium-dark: #00476e;
-  --primary-medium: #00669d;
-  --primary-default: #0088cc; /* 强调色：按钮/链接/活动指示 */
-  --primary-light: #b4d0fe; /* 高亮底（保持上游值，浅色背景上已适用） */
+  --primary-dark: #2d354d; /* 石板蓝：工作区骨架/活动栏/资源树选中条 */
+  --primary-medium-dark: #3d4763; /* 次级深色面 */
+  --primary-medium: #acacac; /* 中灰：辅助强调/滚动条 */
+  --primary-default: #2d354d; /* 交互强调：按钮/链接/活动指示 */
+  --primary-light: #acacac; /* 品牌边框色（.box / border-brand-light 系列） */
+}
+
+/* 标题栏单独保留 TIA 炭黑（用户实测 #1C1C1C，仅标题栏使用） */
+.oplc-titlebar-content {
+  background-color: #1c1c1c;
 }
