@@ -1,0 +1,32 @@
+{
+  "name": "uplc-mcp-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "UPLC 编辑器 AI 桥：本地 MCP server（stdio / Streamable HTTP）↔ 浏览器编辑器 WebSocket hub。契约见 docs/AI_BRIDGE.md。",
+  "license": "GPL-3.0-only",
+  "main": "dist/cli.js",
+  "bin": {
+    "uplc-mcp-bridge": "dist/cli.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "test": "jest",
+    "start": "node dist/cli.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.14",
+    "@types/node": "^24.0.0",
+    "@types/ws": "^8.18.0",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.2.5",
+    "typescript": "^5.8.0"
+  }
+}

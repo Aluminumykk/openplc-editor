@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "lib": ["es2022"],
+    "outDir": "dist",
+    "rootDir": "src",
+    "strict": true,
+    "noFallthroughCasesInSwitch": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "declaration": false,
+    "sourceMap": true,
+    "types": ["node", "jest"],
+    "baseUrl": ".",
+    // SDK 的 exports.types 指向 ESM d.ts，node10 解析下 CJS 导入会 TS1479；
+    // 直接映射到 dist/cjs 自带 d.ts。运行时由 Node/jest 按 exports 的 require 条件解析，两边一致。
+    "paths": {
+      "@modelcontextprotocol/sdk/server": ["./node_modules/@modelcontextprotocol/sdk/dist/cjs/server/index.d.ts"],
+      "@modelcontextprotocol/sdk/types.js": ["./node_modules/@modelcontextprotocol/sdk/dist/cjs/types.d.ts"],
+      "@modelcontextprotocol/sdk/server/stdio.js": ["./node_modules/@modelcontextprotocol/sdk/dist/cjs/server/stdio.d.ts"],
+      "@modelcontextprotocol/sdk/server/streamableHttp.js": ["./node_modules/@modelcontextprotocol/sdk/dist/cjs/server/streamableHttp.d.ts"]
+    }
+  },
+  "include": ["src"],
+  "exclude": ["src/__tests__"]
+}
