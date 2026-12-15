@@ -9,7 +9,9 @@
     "evaluatePlaceholder": "Evaluate expression…",
     "stateStopped": "Stopped",
     "stateRunning": "Running",
-    "stateIdle": "Ready"
+    "stateIdle": "Ready",
+    "breakpoints": "Breakpoints",
+    "evaluate": "Evaluate expression"
   },
   "debugger": {
     "notConnected": "Debugging and monitoring are only available inside the UE-embedded editor.",

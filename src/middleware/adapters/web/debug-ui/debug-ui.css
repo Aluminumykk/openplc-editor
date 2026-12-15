@@ -25,128 +25,125 @@
 }
 
 /* ============================================================
-   W3 调试工具栏（wdb- 前缀）。挂载：debug-ui/mount.ts，
-   由 App.web.tsx 副作用 import；容器为页面顶部中央固定覆盖层。
+   W3 调试工具栏（wdb- 前缀，用户反馈改版：左侧活动栏竖排）。
+   挂载：debug-ui/mount.ts → 共享面插槽 [data-uplc-debug-controls]
+   （workspace-activity-bar Debugger 按钮之下）。浮窗形态已废弃。
    ============================================================ */
 
-/* 覆盖层容器：不拦截编辑器交互，工具栏本体自行接收指针。 */
-#uplc-debug-toolbar-root {
-  position: fixed;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1000;
-  pointer-events: none;
-}
-
-.wdb-toolbar {
-  pointer-events: auto;
+/* 竖排容器：与活动栏同宽（图标列），按钮竖排；求值面板的定位基准。 */
+.wdb-strip {
+  position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(17, 24, 39, 0.88);
-  color: #e5e7eb;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
-  font-size: 12px;
-  /* 未激活时透明但可 hover（hover 即显）；激活时常显。 */
-  opacity: 0;
-  transition: opacity 0.15s ease;
+  padding: 4px 0;
 }
 
-.wdb-toolbar:hover,
-.wdb-toolbar:focus-within,
-.wdb-toolbar.wdb-active {
-  opacity: 1;
-}
-
-.wdb-buttons {
+.wdb-strip-btn {
+  width: 26px;
+  height: 26px;
   display: flex;
   align-items: center;
-  gap: 4px;
-}
-
-.wdb-btn {
-  padding: 2px 8px;
-  border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.08);
-  color: inherit;
-  font-size: 12px;
-  line-height: 1.6;
+  justify-content: center;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #dbe2f0;
+  font-size: 13px;
+  line-height: 1;
   cursor: pointer;
-  white-space: nowrap;
 }
 
-.wdb-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.18);
+.wdb-strip-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
 }
 
-.wdb-btn:disabled {
-  opacity: 0.35;
+.wdb-strip-btn:disabled {
+  opacity: 0.3;
   cursor: default;
 }
 
 /* 开始：绿；停止：红——与仿真启停按钮语义一致。 */
-.wdb-btn-start:not(:disabled) {
+.wdb-strip-start:not(:disabled) {
   border-color: rgba(34, 197, 94, 0.55);
   color: #4ade80;
 }
 
-.wdb-btn-stop:not(:disabled) {
+.wdb-strip-stop:not(:disabled) {
   border-color: rgba(239, 68, 68, 0.55);
   color: #f87171;
 }
 
-/* 断点数徽标 */
-.wdb-badge {
-  min-width: 18px;
-  padding: 0 5px;
+/* 断点数徽标（有断点时红点底） */
+.wdb-strip-badge {
+  min-width: 20px;
+  padding: 1px 4px;
   border-radius: 9px;
+  text-align: center;
+  font-size: 10px;
+  color: #9aa3b8;
+}
+
+.wdb-strip-badge-on {
   background: rgba(239, 68, 68, 0.85);
   color: #fff;
-  text-align: center;
-  font-size: 11px;
-  line-height: 18px;
 }
 
-/* 表达式求值输入框 */
-.wdb-eval {
-  width: 150px;
-  padding: 2px 6px;
+/* 状态点：灰=就绪 琥珀=运行中 绿=已停止 红=错误；title 带全文。 */
+.wdb-strip-status {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.wdb-strip-status-idle {
+  background: #6b7280;
+}
+
+.wdb-strip-status-running {
+  background: #f59e0b;
+}
+
+.wdb-strip-status-stopped {
+  background: #22c55e;
+}
+
+.wdb-strip-status-error {
+  background: #ef4444;
+}
+
+/* 求值弹出面板：贴着活动栏右侧展开（约对齐 ƒx 按钮行）。 */
+.wdb-eval-pop {
+  position: absolute;
+  left: 100%;
+  margin-left: 8px;
+  top: 208px;
+  width: 230px;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(17, 24, 39, 0.95);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  z-index: 70;
+}
+
+.wdb-eval-pop input {
+  width: 100%;
+  padding: 4px 6px;
   border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.06);
-  color: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e5e7eb;
   font-size: 12px;
+  outline: none;
 }
 
-.wdb-eval:disabled {
-  opacity: 0.35;
-}
-
-.wdb-eval::placeholder {
-  color: rgba(229, 231, 235, 0.45);
-}
-
-/* 状态行 */
-.wdb-status {
-  max-width: 260px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.wdb-error {
-  color: #f87171;
-}
-
-.wdb-stopped {
-  color: #fbbf24;
-}
-
-.wdb-running {
-  color: #4ade80;
+.wdb-eval-result {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #9fd18b;
+  word-break: break-all;
+  max-height: 96px;
+  overflow-y: auto;
 }

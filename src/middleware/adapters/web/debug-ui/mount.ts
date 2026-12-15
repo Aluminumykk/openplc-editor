@@ -1,13 +1,11 @@
 /**
- * 调试工具栏挂载入口（W3）——App.web.tsx 副作用 import。
+ * 调试工具栏挂载入口——左侧活动栏插槽版（用户反馈改版）。
  *
- * 职责：
- * 1. 注入 W2 装饰样式（installDebugUiStyles：当前行高亮/断点圆点）；
- * 2. 在页面顶部中央建固定覆盖层容器，渲染 DebugToolbar
- *    （toolbar.tsx 自带 uplc-monaco-editor 监听缓存最近编辑器实例、
- *    断点处理器注册与状态订阅，这里只管挂载）。
+ * 形态：workspace-activity-bar 的 Debugger 按钮之下有共享面插槽
+ * `[data-uplc-debug-controls]`（default.tsx 一行空容器），本模块把竖排
+ * DebugToolbar 渲染进去。原"编辑器顶部浮窗"形态废弃。
  *
- * 幂等：容器已存在则跳过（HMR/重复 import 安全）。
+ * 时序：工作区打开后插槽才存在——MutationObserver 盯到即挂，幂等。
  */
 
 import './debug-ui.css'
@@ -18,22 +16,34 @@ import { createRoot } from 'react-dom/client'
 import { installDebugUiStyles } from './decorations'
 import { DebugToolbar } from './toolbar'
 
-const ROOT_ID = 'uplc-debug-toolbar-root'
+const SLOT_SELECTOR = '[data-uplc-debug-controls]'
 
 function mountDebugToolbar(): void {
   if (typeof document === 'undefined') return
-  if (document.getElementById(ROOT_ID) !== null) return
+  const slot = document.querySelector(SLOT_SELECTOR)
+  if (slot === null || slot.getAttribute('data-uplc-mounted') === '1') return
+  slot.setAttribute('data-uplc-mounted', '1')
   installDebugUiStyles()
-  const container = document.createElement('div')
-  container.id = ROOT_ID
-  document.body.appendChild(container)
-  createRoot(container).render(createElement(DebugToolbar))
+  createRoot(slot).render(createElement(DebugToolbar))
+}
+
+function tryMountWhenSlotReady(): void {
+  mountDebugToolbar()
+  if (typeof MutationObserver === 'undefined') return
+  const observer = new MutationObserver(() => {
+    if (document.querySelector(SLOT_SELECTOR)?.getAttribute('data-uplc-mounted') === '1') {
+      observer.disconnect()
+      return
+    }
+    mountDebugToolbar()
+  })
+  observer.observe(document.body, { childList: true, subtree: true })
 }
 
 if (typeof window !== 'undefined') {
   if (document.readyState === 'loading') {
-    window.addEventListener('DOMContentLoaded', mountDebugToolbar, { once: true })
+    window.addEventListener('DOMContentLoaded', tryMountWhenSlotReady, { once: true })
   } else {
-    mountDebugToolbar()
+    tryMountWhenSlotReady()
   }
 }

@@ -1,10 +1,10 @@
 /**
- * 调试工具栏（W3）渲染测试：假 session 覆盖 W1 冻结 API（WebDebugSession），
- * decorations/i18n 用真实模块（纯逻辑，jsdom 可跑）。
+ * 调试工具栏（W3，左侧栏竖排改版）渲染测试：假 session 覆盖 W1 冻结 API
+ * （WebDebugSession），decorations/i18n 用真实模块（纯逻辑，jsdom 可跑）。
  *
- * 覆盖：按钮禁用矩阵（未激活 / 激活运行中 / 激活停止）、求值回车（信封）、
- * 断点字形点击切换与徽标（会话清单为事实源）、当前行高亮接线、
- * 状态行（stopped@file:line / 红字 error）。
+ * 覆盖：按钮禁用矩阵（未激活 / 激活运行中 / 激活停止）、求值回车（信封，
+ * 经 ƒx 弹层）、断点字形点击切换与徽标（会话清单为事实源）、
+ * 当前行高亮接线、状态点 title（stopped@file:line / error）。
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
@@ -135,11 +135,24 @@ function createFakeBreakpointStore() {
   }
 }
 
+/** 竖排按钮以 title 为可访问标识（图标为字形，不作文本名）。 */
 function button(label: string): HTMLButtonElement {
-  return screen.getByRole('button', { name: label }) as HTMLButtonElement
+  return screen.getByTitle(label) as HTMLButtonElement
 }
 
-function evalInput(): HTMLInputElement {
+/** 状态点（圆点），title 即状态全文。 */
+function statusDot(): HTMLElement {
+  return document.querySelector('.wdb-strip-status') as HTMLElement
+}
+
+/** 断点徽标文本：0 断点显示 '·'。 */
+function badgeText(): string {
+  return (document.querySelector('.wdb-strip-badge') as HTMLElement).textContent ?? ''
+}
+
+/** 打开 ƒx 求值弹层并返回输入框（需停止态，否则按钮禁用打不开）。 */
+function openEvalAndGetInput(): HTMLInputElement {
+  fireEvent.click(button(t('debug.evaluate')))
   return screen.getByPlaceholderText(t('debug.evaluatePlaceholder')) as HTMLInputElement
 }
 
@@ -162,14 +175,14 @@ beforeEach(() => {
 })
 
 describe('DebugToolbar 按钮禁用矩阵', () => {
-  it('未激活：仅"开始"可用，其余按钮与求值框禁用', () => {
+  it('未激活：仅"开始"可用，其余按钮禁用，ƒx 求值禁用', () => {
     render(<DebugToolbar />)
 
     expect(button(t('debug.start')).disabled).toBe(false)
     for (const label of [t('debug.step'), t('debug.stepOver'), t('debug.stepOut'), t('debug.resume'), t('debug.stop')]) {
       expect(button(label).disabled).toBe(true)
     }
-    expect(evalInput().disabled).toBe(true)
+    expect(button(t('debug.evaluate')).disabled).toBe(true)
   })
 
   it('激活且运行中（stopped=false）：仅"继续/停止"可用', () => {
@@ -182,7 +195,7 @@ describe('DebugToolbar 按钮禁用矩阵', () => {
     }
     expect(button(t('debug.resume')).disabled).toBe(false)
     expect(button(t('debug.stop')).disabled).toBe(false)
-    expect(evalInput().disabled).toBe(true)
+    expect(button(t('debug.evaluate')).disabled).toBe(true)
   })
 
   it('激活且停止：单步族/继续/停止/求值可用，"开始"禁用', () => {
@@ -193,7 +206,8 @@ describe('DebugToolbar 按钮禁用矩阵', () => {
     for (const label of [t('debug.step'), t('debug.stepOver'), t('debug.stepOut'), t('debug.resume'), t('debug.stop')]) {
       expect(button(label).disabled).toBe(false)
     }
-    expect(evalInput().disabled).toBe(false)
+    expect(button(t('debug.evaluate')).disabled).toBe(false)
+    expect(openEvalAndGetInput().disabled).toBe(false)
   })
 
   it('初始状态取 getState()（HMR 重挂载后会话可能仍活着）', () => {
@@ -218,78 +232,91 @@ describe('DebugToolbar 按钮禁用矩阵', () => {
   })
 })
 
-describe('状态行', () => {
-  it('未激活显示 idle 文案', () => {
+describe('状态点（title 携带状态全文）', () => {
+  it('未激活 idle：灰点 + idle 文案 title', () => {
     render(<DebugToolbar />)
-    expect(screen.getByText(t('debug.stateIdle'))).toBeTruthy()
+    expect(statusDot().classList.contains('wdb-strip-status-idle')).toBe(true)
+    expect(statusDot().getAttribute('title')).toBe(t('debug.stateIdle'))
   })
 
-  it('运行中显示 running 文案', () => {
+  it('运行中：琥珀点 + running 文案', () => {
     render(<DebugToolbar />)
     pushState(RUNNING)
-    expect(screen.getByText(t('debug.stateRunning'))).toBeTruthy()
+    expect(statusDot().classList.contains('wdb-strip-status-running')).toBe(true)
+    expect(statusDot().getAttribute('title')).toBe(t('debug.stateRunning'))
   })
 
-  it('停止显示 stopped@file:line（file 为 W1 的节名）', () => {
+  it('停止：绿点 + stopped@file:line（file 为 W1 的节名）', () => {
     render(<DebugToolbar />)
     pushState(STOPPED)
-    expect(screen.getByText(`${t('debug.stateStopped')} @ Main:12`)).toBeTruthy()
+    expect(statusDot().classList.contains('wdb-strip-status-stopped')).toBe(true)
+    expect(statusDot().getAttribute('title')).toBe(`${t('debug.stateStopped')} @ Main:12`)
   })
 
-  it('停止但定位不到（line=null）只显示 stopped 文案', () => {
+  it('停止但定位不到（line=null）title 只有 stopped 文案', () => {
     render(<DebugToolbar />)
     pushState({ ...STOPPED, line: null, file: null })
-    expect(screen.getByText(t('debug.stateStopped'))).toBeTruthy()
+    expect(statusDot().getAttribute('title')).toBe(t('debug.stateStopped'))
   })
 
-  it('error 显示红字（wdb-error）', () => {
+  it('error：红点 + 错误文本 title', () => {
     render(<DebugToolbar />)
     pushState({ ...IDLE, error: 'boom' })
-    const node = screen.getByText('boom')
-    expect(node.classList.contains('wdb-error')).toBe(true)
+    expect(statusDot().classList.contains('wdb-strip-status-error')).toBe(true)
+    expect(statusDot().getAttribute('title')).toBe('boom')
   })
 })
 
-describe('表达式求值', () => {
-  it('回车求值：ok 信封的 value 写入 title，表达式去首尾空白', async () => {
+describe('表达式求值（ƒx 弹层）', () => {
+  it('回车求值：ok 信封的 value 写入结果行，表达式去首尾空白', async () => {
     mockEvaluate.mockResolvedValue({ ok: true, value: 'ok' })
     render(<DebugToolbar />)
     pushState(STOPPED)
+    const input = openEvalAndGetInput()
 
-    fireEvent.change(evalInput(), { target: { value: '  counter  ' } })
+    fireEvent.change(input, { target: { value: '  counter  ' } })
     await act(async () => {
-      fireEvent.keyDown(evalInput(), { key: 'Enter' })
+      fireEvent.keyDown(input, { key: 'Enter' })
     })
 
     expect(mockEvaluate).toHaveBeenCalledWith('counter')
-    expect(evalInput().title).toBe('ok')
+    expect((document.querySelector('.wdb-eval-result') as HTMLElement).textContent).toBe('ok')
   })
 
   it('非字符串值 JSON 化；失败信封取 error', async () => {
     mockEvaluate.mockResolvedValueOnce({ ok: true, value: 42 })
     render(<DebugToolbar />)
     pushState(STOPPED)
+    let input = openEvalAndGetInput()
 
-    fireEvent.change(evalInput(), { target: { value: 'x' } })
-    fireEvent.keyDown(evalInput(), { key: 'Enter' })
+    fireEvent.change(input, { target: { value: 'x' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
     await act(async () => {
       await Promise.resolve()
     })
-    expect(evalInput().title).toBe('42')
+    expect((document.querySelector('.wdb-eval-result') as HTMLElement).textContent).toBe('42')
 
     mockEvaluate.mockResolvedValueOnce({ ok: false, error: 'eval failed' })
-    fireEvent.change(evalInput(), { target: { value: 'y' } })
-    fireEvent.keyDown(evalInput(), { key: 'Enter' })
+    // 弹层仍开着，直接复用输入框。
+    input = screen.getByPlaceholderText(t('debug.evaluatePlaceholder')) as HTMLInputElement
+    fireEvent.change(input, { target: { value: 'y' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
     await act(async () => {
       await Promise.resolve()
     })
-    expect(evalInput().title).toBe('eval failed')
+    expect((document.querySelector('.wdb-eval-result') as HTMLElement).textContent).toBe('eval failed')
   })
 
-  it('非停止态回车不求值', () => {
+  it('非停止态回车不求值', async () => {
     render(<DebugToolbar />)
-    pushState(RUNNING)
-    fireEvent.keyDown(evalInput(), { key: 'Enter' })
+    pushState(STOPPED)
+    const input = openEvalAndGetInput()
+    pushState(RUNNING) // 输入框随之禁用，但 keyDown 处理器仍要走 stopped 守卫
+
+    fireEvent.change(input, { target: { value: 'x' } })
+    await act(async () => {
+      fireEvent.keyDown(input, { key: 'Enter' })
+    })
     expect(mockEvaluate).not.toHaveBeenCalled()
   })
 })
@@ -304,7 +331,7 @@ describe('断点与当前行接线', () => {
       fake.fireGutterClick(5)
     })
     expect(mockToggleBreakpoint).toHaveBeenCalledWith(5, 'Main')
-    expect(screen.getByText('1')).toBeTruthy()
+    expect(badgeText()).toBe('1')
     // setBreakpointGlyphs 走 deltaDecorations（断点字形，只刷本文件的行）
     expect(
       fake.deltaCalls.some((call) =>
@@ -316,7 +343,7 @@ describe('断点与当前行接线', () => {
       fake.fireGutterClick(5)
     })
     expect(mockToggleBreakpoint).toHaveBeenCalledTimes(2)
-    expect(screen.getByText('0')).toBeTruthy()
+    expect(badgeText()).toBe('·')
   })
 
   it('非 ST 编辑器（pouvars/file）点击：不记断点、徽标不动', () => {
@@ -328,7 +355,7 @@ describe('断点与当前行接线', () => {
       fake.fireGutterClick(3)
     })
     expect(mockToggleBreakpoint).toHaveBeenCalledWith(3, '')
-    expect(screen.getByText('0')).toBeTruthy()
+    expect(badgeText()).toBe('·')
   })
 
   it('状态变更同步当前行高亮：stopped 给行，非 stopped 清除', () => {

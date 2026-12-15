@@ -1222,6 +1222,9 @@ export const DefaultWorkspaceActivityBar = ({ zoom }: DefaultWorkspaceActivityBa
               className={cn((isDebuggerProcessing || simulatorBusy || debuggerRefusal !== null) && disabledButtonClass)}
             />
           </TooltipSidebarWrapperButton>
+          {/* 平台层调试控制插槽：web 形态在此渲染语句级调试竖排按钮（W3 调试工具栏），
+              桌面等形态留空即无痕。data 属性是稳定契约。 */}
+          <div data-uplc-debug-controls className='flex w-full flex-col items-center gap-1' />
         </>
       )}
       {projectCaps.hasLibraryBuild && (

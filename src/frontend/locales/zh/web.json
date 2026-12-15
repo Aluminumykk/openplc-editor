@@ -9,7 +9,9 @@
     "evaluatePlaceholder": "输入表达式，回车求值",
     "stateStopped": "已停止",
     "stateRunning": "运行中",
-    "stateIdle": "就绪"
+    "stateIdle": "就绪",
+    "breakpoints": "断点",
+    "evaluate": "表达式求值"
   },
   "debugger": {
     "notConnected": "调试与监视仅在 UE 内嵌编辑器中可用。",
