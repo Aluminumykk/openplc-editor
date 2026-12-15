@@ -121,7 +121,15 @@ export function createWebCompilerAdapter(deps: WebCompilerAdapterDeps = {}): Com
     async compileProgram(args: CompileProgramArgs, onProgress): Promise<CompileResult> {
       const result = await trialCompile(args.projectData, createSession)
       if (result.ok) {
-        onProgress({ stage: 'done', message: t('compiler.checkPassed') })
+        // 仿真板目标：桌面编译链在此回 firmwarePath（仿真器固件），活动栏
+        // 据此刻 launcher。web 的在进程仿真器（rbcpp WASM）以全量 ST 文本
+        // 为固件（SimulatorPort.loadFirmware 契约），同样经 firmwarePath 回传
+        // ——字符串语义在两端各自成立，活动栏流程零改动。
+        onProgress({
+          stage: 'done',
+          message: t('compiler.checkPassed'),
+          ...(args.isSimulator === true ? { firmwarePath: result.programSt } : {}),
+        })
         return { success: true, programSt: result.programSt }
       }
       emitFailure(result, onProgress)
