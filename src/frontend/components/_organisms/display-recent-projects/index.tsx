@@ -6,7 +6,7 @@ import type { CloudProjectSummary } from '../../../../middleware/shared/ports/pr
 import { useCapabilities, useEdgeAccountPort, useProject } from '../../../../middleware/shared/providers'
 import { useEdgeAccount } from '../../../hooks/use-edge-account'
 import { i18n } from '../../../locales/i18n'
-import { useOpenPLCStore } from '../../../store'
+import { useOpenPLCStore, useOpenPLCStoreApi } from '../../../store'
 import { cn } from '../../../utils/cn'
 import { File } from '../../_atoms/file'
 import { toast } from '../../_features/[app]/toast/use-toast'
@@ -44,6 +44,7 @@ const DisplayRecentProjects = ({
 
   const project = useProject()
   const caps = useCapabilities()
+  const store = useOpenPLCStoreApi()
   const edgeAccount = useEdgeAccountPort()
 
   // canPublish also requires the platform to implement the call: the web build has no local projects to publish.
@@ -161,6 +162,41 @@ const DisplayRecentProjects = ({
     openModal('confirm-delete-project', { projectName, projectPath })
   }
 
+  /** web 形态：把浏览器内工程迁移到用户选择的本地文件夹（动态 import，桌面不加载 web 模块）。 */
+  const handleMigrateToFolder = async (_projectName: string, projectPath: string) => {
+    if (typeof window.showDirectoryPicker !== 'function') return
+    const [{ migrateProjectToFolder }, { t }] = await Promise.all([
+      import('../../../../middleware/adapters/web/migrate'),
+      import('../../../../middleware/adapters/web/i18n-web'),
+    ])
+    let handle: FileSystemDirectoryHandle
+    try {
+      handle = await window.showDirectoryPicker({ mode: 'readwrite' })
+    } catch {
+      return // 用户取消
+    }
+    try {
+      const recordId = projectPath.replace('/web/', '')
+      const newPath = await migrateProjectToFolder(recordId, handle)
+      // 当前正开着这个工程则就地切换路径；最近列表同步新旧。
+      if (store.getState().project.meta.path === projectPath) {
+        store.getState().projectActions.updateMetaPath(newPath)
+      }
+      await project.removeRecentProject(projectPath).catch(() => ({ success: true }))
+      const refreshed = await project.getRecentProjects()
+      setRecent(refreshed)
+      setRecentProjects(refreshed)
+      toast({ title: t('migrate.success'), description: handle.name, variant: 'default' })
+    } catch (error) {
+      const denied = error instanceof DOMException && error.name === 'NotAllowedError'
+      toast({
+        title: denied ? t('migrate.permissionDenied') : t('migrate.failed'),
+        description: denied ? undefined : error instanceof Error ? error.message : String(error),
+        variant: 'fail',
+      })
+    }
+  }
+
   const entries = useMemo(() => {
     const filter = searchNameFilterValue.trim().toLowerCase()
     const cloudProjects = cloud?.status === 'ok' ? cloud.projects : []
@@ -267,6 +303,22 @@ const DisplayRecentProjects = ({
                       </svg>
                       {i18n.t('workspace:recentProjects.removeFromList')}
                     </DropdownMenu.Item>
+                    {/* web 形态：浏览器内（/web/<id>）工程可一键迁移成真实文件夹工程。
+                        桌面路径永不起 /web 前缀，此条自然只在 web 出现。 */}
+                    {proj.path.startsWith('/web/') && (
+                      <DropdownMenu.Item
+                        onSelect={() => void handleMigrateToFolder(proj.name, proj.path)}
+                        className={cn(
+                          'flex cursor-pointer select-none items-center gap-2 px-3 py-1.5 text-xs outline-none',
+                          'text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800',
+                        )}
+                      >
+                        <svg className='h-3.5 w-3.5 text-neutral-500' viewBox='0 0 16 16' fill='currentColor'>
+                          <path d='M1.5 3.25a.75.75 0 0 1 .75-.75h3.18l.9.9h6.42a.75.75 0 0 1 .75.75v7.5a.75.75 0 0 1-.75.75H2.25a.75.75 0 0 1-.75-.75v-7.5Zm1.5 3v4.5h9.5v-5H7.02l-.9-.9H3v1.4Z' />
+                        </svg>
+                        {i18n.t('web:migrate.toFolder')}
+                      </DropdownMenu.Item>
+                    )}
                     <DropdownMenu.Item
                       onSelect={() => handleDeleteProjectRequest(proj.name, proj.path)}
                       className={cn(

@@ -51,6 +51,7 @@ import {
   webProjectPath,
   writeProjectFilesToRecord,
   writeSingleFile,
+  PENDING_PLCOPEN_FILE,
 } from './storage/web-project'
 
 const CLOUD_UNAVAILABLE: CloudProjectsResult = { status: 'unavailable' }
@@ -238,6 +239,11 @@ export function createWebProjectAdapter(store: OpenPLCStore): ProjectPort {
           ...files.hmiFiles,
         ]
         await writeProjectFilesToRecord(record, writes, files.deletions)
+        // PLCopen XML 待落地标记：保存即落成正常工程，清标记（否则重开会再走导入分支覆盖已保存内容）。
+        if (!record.dirHandle && record.files[PENDING_PLCOPEN_FILE] !== undefined) {
+          delete record.files[PENDING_PLCOPEN_FILE]
+          await saveRecord(record)
+        }
         return { success: true }
       } catch (error) {
         return { success: false, error: error instanceof Error ? error.message : t('project.saveFailed') }

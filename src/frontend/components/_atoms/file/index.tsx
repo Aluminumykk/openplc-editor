@@ -1,5 +1,6 @@
 import { ComponentPropsWithoutRef } from 'react'
 
+import { i18n } from '../../../locales/i18n'
 import { cn } from '../../../utils/cn'
 
 type IFileProps = ComponentPropsWithoutRef<'div'> & {
@@ -7,6 +8,14 @@ type IFileProps = ComponentPropsWithoutRef<'div'> & {
   projectPath: string
   lastModified: string
 }
+
+/** web 形态（/web/<id>=浏览器 IndexedDB，/webdir/<id>=本地文件夹）的存储位置标注；桌面路径原样显示。 */
+function storageLabel(projectPath: string, projectName: string): string {
+  if (projectPath.startsWith('/webdir/')) return `📁 ${projectName}`
+  if (projectPath.startsWith('/web/')) return i18n.t('web:project.storage.browser')
+  return projectPath
+}
+
 const File = (props: IFileProps) => {
   const { projectName, projectPath, lastModified, className, ...res } = props
   return (
@@ -18,8 +27,13 @@ const File = (props: IFileProps) => {
         <span id={projectName} className='overflow-hidden overflow-ellipsis whitespace-nowrap text-sm font-bold'>
           {projectName}
         </span>
-        <span id={projectName} className='overflow-hidden overflow-ellipsis whitespace-nowrap text-cp-sm'>
-          {projectPath}
+        {/* 悬停保留原始路径（web 伪路径 / 桌面真实路径都可查）。 */}
+        <span
+          id={projectName}
+          title={projectPath}
+          className='overflow-hidden overflow-ellipsis whitespace-nowrap text-cp-sm'
+        >
+          {storageLabel(projectPath, projectName)}
         </span>
         <span id={lastModified} className='overflow-hidden overflow-ellipsis whitespace-nowrap text-[10px] opacity-40'>
           {lastModified}

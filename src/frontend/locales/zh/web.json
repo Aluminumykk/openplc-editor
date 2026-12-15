@@ -60,6 +60,21 @@
     "storage": {
       "browser": "浏览器存储",
       "folderPrefix": "📁 文件夹"
-    }
+    },
+    "xmlImportFailed": "PLCopen XML 导入失败"
+  },
+  "zip": {
+    "exportFailedTitle": "导出工程压缩包失败",
+    "exportFailed": "导出工程压缩包失败：{{error}}",
+    "importFailedTitle": "导入工程压缩包失败",
+    "importFailed": "导入工程压缩包失败：{{error}}",
+    "unsafeEntry": "压缩包内含不安全路径，已拒绝导入"
+  },
+  "migrate": {
+    "toFolder": "迁移到本地文件夹",
+    "toFolderHint": "把浏览器内的工程复制到你选择的本地目录",
+    "success": "已迁移到本地文件夹",
+    "permissionDenied": "目录访问权限被拒绝，请重新选择目录",
+    "failed": "迁移失败，原工程已保留"
   }
 }

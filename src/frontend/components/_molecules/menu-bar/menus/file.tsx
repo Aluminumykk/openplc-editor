@@ -10,6 +10,7 @@ import { executeSaveActiveFile, executeSaveProject } from '../../../../services/
 import { executeSaveProjectAs } from '../../../../services/save-project-as'
 import { useOpenPLCStore, useOpenPLCStoreApi } from '../../../../store'
 import { canExportPdf } from '../../../../utils/print-availability'
+import { toast } from '../../../../utils/toast'
 import { MenuClasses } from '../constants'
 
 export const FileMenu = () => {
@@ -93,6 +94,76 @@ export const FileMenu = () => {
       if (result?.success && result.data) {
         store.getState().sharedWorkspaceActions.handleOpenProjectResponse(result.data)
       }
+    })()
+  }
+
+  // web 形态专属（菜单项按 isNativeApplication 门控）：zip 工程包导出/导入、
+  // 直接打开 PLCopen XML。动态 import 让桌面 bundle 不拉 web 专属模块。
+  const handleExportZip = async () => {
+    const { exportProjectZipByPath } = await import('../../../../../middleware/adapters/web/zip-actions')
+    const state = store.getState()
+    try {
+      await exportProjectZipByPath(projectPort.readProjectFiles, state.project.meta.path, state.project.meta.name)
+    } catch (error) {
+      const { t } = await import('../../../../../middleware/adapters/web/i18n-web')
+      toast({
+        title: t('zip.exportFailedTitle'),
+        description: t('zip.exportFailed', { error: error instanceof Error ? error.message : String(error) }),
+        variant: 'fail',
+      })
+    }
+  }
+
+  const handleImportZip = () => {
+    void (async () => {
+      const [{ pickZipFile, importProjectZipAsProject }, { t }] = await Promise.all([
+        import('../../../../../middleware/adapters/web/zip-actions'),
+        import('../../../../../middleware/adapters/web/i18n-web'),
+      ])
+      const data = await pickZipFile()
+      if (!data) return
+      try {
+        const path = await importProjectZipAsProject(data, 'project.zip')
+        const result = await projectPort.openProjectByPath(path).catch(() => null)
+        if (result?.success && result.data) {
+          store.getState().sharedWorkspaceActions.handleOpenProjectResponse(result.data)
+        }
+      } catch (error) {
+        toast({
+          title: t('zip.importFailedTitle'),
+          description: t('zip.importFailed', { error: error instanceof Error ? error.message : String(error) }),
+          variant: 'fail',
+        })
+      }
+    })()
+  }
+
+  const handleOpenPlcopenXml = () => {
+    void (async () => {
+      const [{ openPlcopenFileAsProject }, { t }] = await Promise.all([
+        import('../../../../../middleware/adapters/web/xml-open'),
+        import('../../../../../middleware/adapters/web/i18n-web'),
+      ])
+      const input = document.createElement('input')
+      input.type = 'file'
+      input.accept = '.xml'
+      input.onchange = async () => {
+        const file = input.files?.[0]
+        if (!file) return
+        const result = await openPlcopenFileAsProject(store, await file.text())
+        if (result.success && result.data) {
+          store.getState().sharedWorkspaceActions.handleOpenProjectResponse(result.data)
+          // pending 导入语义：打开即保存，把记录落成正常工程（清除 pending 标记）。
+          void executeSaveProject(store, projectPort, capabilities)
+          return
+        }
+        toast({
+          title: result.error?.title ?? t('project.xmlImportFailed'),
+          description: result.error?.description,
+          variant: 'fail',
+        })
+      }
+      input.click()
     })()
   }
 
@@ -193,6 +264,22 @@ export const FileMenu = () => {
                   }}
                 >
                   <span>{i18n.t('menu:file.submenu.importFromPLCOpenXml')}</span>
+                </MenuPrimitive.Item>
+              )}
+              {/* web 形态专属：zip 工程包导出/导入 + 直接打开 PLCopen XML（桌面无此需求）。 */}
+              {!capabilities.isNativeApplication && capabilities.hasProjectExport && (
+                <MenuPrimitive.Item className={ITEM} onClick={() => void handleExportZip()}>
+                  <span>{i18n.t('menu:file.submenu.exportProjectZip')}</span>
+                </MenuPrimitive.Item>
+              )}
+              {!capabilities.isNativeApplication && capabilities.hasProjectImport && (
+                <MenuPrimitive.Item className={ITEM} onClick={() => void handleImportZip()}>
+                  <span>{i18n.t('menu:file.submenu.importProjectZip')}</span>
+                </MenuPrimitive.Item>
+              )}
+              {!capabilities.isNativeApplication && (
+                <MenuPrimitive.Item className={ITEM} onClick={() => void handleOpenPlcopenXml()}>
+                  <span>{i18n.t('menu:file.submenu.openPlcopenXml')}</span>
                 </MenuPrimitive.Item>
               )}
             </>

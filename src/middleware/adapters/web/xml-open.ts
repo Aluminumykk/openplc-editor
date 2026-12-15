@@ -25,10 +25,11 @@ import { parsePlcopenXml, type PlcopenParseResult } from '@root/frontend/utils/P
 import type { ProjectResponse } from '../../shared/ports/project-port'
 import { t } from './i18n-web'
 import { putProjectRecord, type WebProjectRecord } from './storage/idb'
-import { webProjectPath } from './storage/web-project'
+import { webProjectPath, PENDING_PLCOPEN_FILE } from './storage/web-project'
 
-/** pending 标记文件名：记录里以此保存原始 PLCopen XML（语义对应 RawProjectFiles.pendingPlcopenSource）。 */
-export const PENDING_PLCOPEN_FILE = '.plcopen-pending.xml'
+/** pending 标记文件名：记录里以此保存原始 PLCopen XML（语义对应 RawProjectFiles.pendingPlcopenSource）。
+ *  定义在 storage/web-project.ts（避免与其循环依赖），此处转口导出保持调用方稳定。 */
+export { PENDING_PLCOPEN_FILE }
 
 /** 测试注入口：缺省项绑定真实现。 */
 export interface OpenPlcopenFileDeps {

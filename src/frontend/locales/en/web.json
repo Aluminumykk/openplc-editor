@@ -60,6 +60,21 @@
     "storage": {
       "browser": "Browser storage",
       "folderPrefix": "Folder"
-    }
+    },
+    "xmlImportFailed": "PLCopen XML import failed"
+  },
+  "zip": {
+    "exportFailedTitle": "Failed to export project archive",
+    "exportFailed": "Failed to export project archive: {{error}}",
+    "importFailedTitle": "Failed to import project archive",
+    "importFailed": "Failed to import project archive: {{error}}",
+    "unsafeEntry": "Archive contains unsafe paths; import rejected"
+  },
+  "migrate": {
+    "toFolder": "Migrate to local folder",
+    "toFolderHint": "Copy this in-browser project into a local folder",
+    "success": "Migrated to local folder",
+    "permissionDenied": "Folder access was denied; please pick a folder again",
+    "failed": "Migration failed; the original project was kept"
   }
 }

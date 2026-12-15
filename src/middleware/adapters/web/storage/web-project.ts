@@ -15,6 +15,9 @@ import type { RawProjectFile, RawProjectFiles } from '../../../shared/ports/proj
 import { HMI_DIRECTORY, HMI_FILE_EXTENSIONS } from '../../../shared/utils/hmi/project-files'
 import { deleteProjectRecord, getProjectRecord, putProjectRecord, type WebProjectRecord } from './idb'
 
+/** PLCopen XML 待落地标记文件名（xml-open.ts 建的导入记录用它，保存成功后由 saveProject 清除）。 */
+export const PENDING_PLCOPEN_FILE = '.plcopen-pending.xml'
+
 export const WEB_PROJECT_PREFIX = '/web/'
 export const WEB_DIR_PROJECT_PREFIX = '/webdir/'
 
@@ -217,6 +220,11 @@ export async function collectRawProjectFiles(record: WebProjectRecord): Promise<
     const pinMapping = await readOrCreateDefault(read, write, 'devices/pin-mapping.json', 'devices/pin-mapping.json')
     const buckets = fromDir ? await collectFromDirHandle(fromDir) : await collectFromRecord(record)
     const libraryManifest = (await read('library.json')) ?? ''
+    // PLCopen XML 待落地标记（xml-open.ts 建的导入记录）：识别后交给
+    // project-adapter 的 pending 分支转成"打开即提示保存"的导入工程。
+    const pendingPlcopenSource = fromDir
+      ? null
+      : ((record.files[PENDING_PLCOPEN_FILE] as string | undefined) ?? null)
     if (!fromDir) await saveRecord(record)
     return {
       success: true,
@@ -227,6 +235,7 @@ export async function collectRawProjectFiles(record: WebProjectRecord): Promise<
         pinMapping,
         libraryManifest,
         ...buckets,
+        ...(pendingPlcopenSource ? { pendingPlcopenSource } : {}),
       },
     }
   } catch (error) {
