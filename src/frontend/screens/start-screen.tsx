@@ -122,37 +122,42 @@ const StartScreen = () => {
             <MenuItem onClick={() => handleCreateProject()}>
               <PlusIcon className='stroke-white' /> {i18n.t('start:menu.newProject')}
             </MenuItem>
-            <PrimitiveDropdown.Root>
-              {/* `Button` does not forward a ref, and Radix anchors the menu on the ref; the div is that anchor. */}
-              <PrimitiveDropdown.Trigger asChild>
-                <div className='w-fit'>
-                  <MenuItem ghosted>
-                    <FolderIcon /> {i18n.t('start:menu.open')}
-                  </MenuItem>
-                </div>
-              </PrimitiveDropdown.Trigger>
-              <PrimitiveDropdown.Content
-                side='right'
-                align='start'
-                sideOffset={8}
-                className='z-[10] min-w-60 rounded-md border border-neutral-100 bg-white p-1 font-caption text-base text-black shadow-lg dark:border-neutral-800 dark:bg-neutral-900 dark:text-white'
-              >
-                <PrimitiveDropdown.Item
-                  onSelect={() => void handleOpenProject()}
-                  className='cursor-pointer select-none rounded px-3 py-2 outline-none hover:bg-neutral-50 focus:bg-neutral-100 dark:hover:bg-neutral-800 dark:focus:bg-neutral-800'
+            {canOpenFromCloud ? (
+              <PrimitiveDropdown.Root>
+                {/* `Button` does not forward a ref, and Radix anchors the menu on the ref; the div is that anchor. */}
+                <PrimitiveDropdown.Trigger asChild>
+                  <div className='w-fit'>
+                    <MenuItem ghosted>
+                      <FolderIcon /> {i18n.t('start:menu.open')}
+                    </MenuItem>
+                  </div>
+                </PrimitiveDropdown.Trigger>
+                <PrimitiveDropdown.Content
+                  side='right'
+                  align='start'
+                  sideOffset={8}
+                  className='z-[10] min-w-60 rounded-md border border-neutral-100 bg-white p-1 font-caption text-base text-black shadow-lg dark:border-neutral-800 dark:bg-neutral-900 dark:text-white'
                 >
-                  {i18n.t('start:menu.openLocalProject')}
-                </PrimitiveDropdown.Item>
-                <PrimitiveDropdown.Item
-                  disabled={!canOpenFromCloud}
-                  onSelect={() => setOpenCloudOpen(true)}
-                  data-doc-entry
-                  className='cursor-pointer select-none rounded px-3 py-2 outline-none hover:bg-neutral-50 focus:bg-neutral-100 data-[disabled]:cursor-default data-[disabled]:opacity-50 dark:hover:bg-neutral-800 dark:focus:bg-neutral-800'
-                >
-                  {i18n.t('start:menu.openCloudProject')}
-                </PrimitiveDropdown.Item>
-              </PrimitiveDropdown.Content>
-            </PrimitiveDropdown.Root>
+                  <PrimitiveDropdown.Item
+                    onSelect={() => void handleOpenProject()}
+                    className='cursor-pointer select-none rounded px-3 py-2 outline-none hover:bg-neutral-50 focus:bg-neutral-100 dark:hover:bg-neutral-800 dark:focus:bg-neutral-800'
+                  >
+                    {i18n.t('start:menu.openLocalProject')}
+                  </PrimitiveDropdown.Item>
+                  <PrimitiveDropdown.Item
+                    onSelect={() => setOpenCloudOpen(true)}
+                    className='cursor-pointer select-none rounded px-3 py-2 outline-none hover:bg-neutral-50 focus:bg-neutral-100 dark:hover:bg-neutral-800 dark:focus:bg-neutral-800'
+                  >
+                    {i18n.t('start:menu.openCloudProject')}
+                  </PrimitiveDropdown.Item>
+                </PrimitiveDropdown.Content>
+              </PrimitiveDropdown.Root>
+            ) : (
+              /* 无云端通道时「打开」只有本地一个选项——直接弹选择器，省一层下拉。 */
+              <MenuItem ghosted onClick={() => void handleOpenProject()}>
+                <FolderIcon /> {i18n.t('start:menu.openLocalProject')}
+              </MenuItem>
+            )}
             <MenuItem ghosted onClick={handleOpenDocumentation} data-doc-entry>
               {/* `shrink-0`: this label is the longest in the menu, and a flex row squeezed the icon to zero width. */}
               <DocumentationIcon className='shrink-0' /> {i18n.t('start:menu.documentation')}

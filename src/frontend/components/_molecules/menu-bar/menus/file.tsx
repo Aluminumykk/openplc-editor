@@ -66,6 +66,36 @@ export const FileMenu = () => {
     }
   }
 
+  // 新建/打开只在无原生菜单的平台出现（web）：桌面端这两项由原生 File 菜单提供，
+  // React 菜单里再渲染就重复了。未保存守卫与快捷键处理器同款。
+  const handleNewProject = () => {
+    if (editingState !== 'unsaved') {
+      openModal('create-project', null)
+    } else {
+      openModal('save-changes-project', { validationContext: 'create-project' })
+    }
+  }
+
+  const handleOpenProject = () => {
+    if (editingState === 'unsaved') {
+      openModal('save-changes-project', {
+        validationContext: 'open-recent-project',
+        onAfterAction: () => openProjectFromDisk(),
+      })
+      return
+    }
+    openProjectFromDisk()
+  }
+
+  const openProjectFromDisk = () => {
+    void (async () => {
+      const result = await projectPort.openProject().catch(() => null)
+      if (result?.success && result.data) {
+        store.getState().sharedWorkspaceActions.handleOpenProjectResponse(result.data)
+      }
+    })()
+  }
+
   const handleSaveProject = () => {
     if (!isSaving) {
       void executeSaveProject(store, projectPort, capabilities)
@@ -105,6 +135,18 @@ export const FileMenu = () => {
       <MenuPrimitive.Trigger className={TRIGGER}>{i18n.t('menu:file.label')}</MenuPrimitive.Trigger>
       <MenuPrimitive.Portal>
         <MenuPrimitive.Content sideOffset={16} className={CONTENT}>
+          {!capabilities.isNativeApplication && (
+            <>
+              <MenuPrimitive.Item className={ITEM} onClick={handleNewProject}>
+                <span>{i18n.t('menu:file.submenu.newProject')}</span>
+              </MenuPrimitive.Item>
+              <MenuPrimitive.Item className={ITEM} onClick={handleOpenProject}>
+                <span>{i18n.t('menu:file.submenu.openProject')}</span>
+                <span className={ACCELERATOR}>{'Ctrl + O'}</span>
+              </MenuPrimitive.Item>
+              <MenuPrimitive.Separator className={SEPARATOR} />
+            </>
+          )}
           <MenuPrimitive.Item className={ITEM} onClick={handleSave} disabled={isSaving}>
             <span>{i18n.t('menu:file.submenu.save')}</span>
             <span className={ACCELERATOR}>{'Ctrl + S'}</span>
