@@ -1072,6 +1072,14 @@ const createProjectSlice: StateCreator<ProjectSliceRoot, [], [], ProjectSlice> =
         }),
       )
     },
+    setDebugBreakpoints: (breakpoints) => {
+      setState(
+        produce((slice: ProjectSlice) => {
+          slice.project.data.debugBreakpoints = breakpoints
+        }),
+      )
+      getState().fileActions.setAllToUnsaved()
+    },
     setPous: (pous) => {
       setState(
         produce((slice: ProjectSlice) => {

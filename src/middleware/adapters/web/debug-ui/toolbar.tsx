@@ -22,7 +22,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { getWebDebugSession, type StatementDebugState } from '../debug-session'
+import { getWebDebugSession, type StatementDebugState, type WebDebugSession } from '../debug-session'
 import { t } from '../i18n-web'
 import { isSimScanRunning } from '../simulator-adapter'
 import { isWasmRuntimeLive } from '../wasm'
@@ -31,9 +31,68 @@ import { registerBreakpointHandler, setBreakpointGlyphs, showCurrentLine } from 
 /** 最近一次广播的 monaco 编辑器实例（showCurrentLine 的目标）。 */
 let latestEditor: unknown = null
 
+type CompositionRootModule = typeof import('@root/composition-root.web')
+
+/** 懒取 composition root（顶层 import 会在 jsdom 单测里炸 matchMedia，同 debug-session）。 */
+function appStore(): CompositionRootModule['appStore'] {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return (require('@root/composition-root.web') as CompositionRootModule).appStore
+}
+
+/**
+ * 断点清单回写工程持久化。best-effort：jsdom 单测等无 composition root
+ * 的环境静默跳过（会话内断点不受影响）。
+ */
+function persistBreakpoints(session: WebDebugSession): void {
+  try {
+    appStore().getState().projectActions.setDebugBreakpoints(serializeBreakpoints(session))
+  } catch {
+    // 无 composition root（单测环境）：跳过持久化。
+  }
+}
+
+/** 断点清单 → 工程持久化形态（POU 名 → 去重排序的编辑器行号）。 */
+function serializeBreakpoints(session: WebDebugSession): Record<string, number[]> {
+  const byFile = new Map<string, number[]>()
+  for (const breakpoint of session.getBreakpoints()) {
+    const lines = byFile.get(breakpoint.file) ?? []
+    if (!lines.includes(breakpoint.line)) {
+      lines.push(breakpoint.line)
+    }
+    byFile.set(breakpoint.file, lines)
+  }
+  return Object.fromEntries([...byFile.entries()].map(([file, lines]) => [file, lines.sort((a, b) => a - b)]))
+}
+
+/** 工程持久化形态 → 断点清单（幂等：多余的删、缺的补，不动已一致的）。 */
+function applySerializedBreakpoints(session: WebDebugSession, serialized: Record<string, number[]> | undefined): void {
+  const desired = new Map<string, Set<number>>()
+  for (const [file, lines] of Object.entries(serialized ?? {})) {
+    desired.set(file, new Set(lines))
+  }
+  for (const breakpoint of session.getBreakpoints()) {
+    if (!desired.get(breakpoint.file)?.has(breakpoint.line)) {
+      session.toggleBreakpoint(breakpoint.line, breakpoint.file)
+    }
+  }
+  for (const [file, lines] of desired) {
+    for (const line of lines) {
+      if (!session.isBreakpointSet(file, line)) {
+        session.toggleBreakpoint(line, file)
+      }
+    }
+  }
+}
+
 if (typeof window !== 'undefined') {
   window.addEventListener('uplc-monaco-editor', (event) => {
     latestEditor = (event as CustomEvent).detail
+    // 断点跳页后新编辑器刚挂载：补一次当前行高亮（挂载前的停点广播会错过）。
+    const session = getWebDebugSession()
+    const state = session.getState()
+    if (state.stopped && typeof state.line === 'number') {
+      showCurrentLine(latestEditor, state.line)
+    }
   })
 }
 
@@ -125,11 +184,18 @@ export function DebugToolbar(): JSX.Element {
       setState(next)
       const line = next.stopped && typeof next.line === 'number' ? next.line : null
       showCurrentLine(latestEditor, line)
+      // 跨 POU 停点：停在非当前编辑器的文件时，请前端切到该 POU 页
+      // （mount.ts 监听 uplc-debug-open-pou；同文件或无文件不动）。
+      const file = next.stopped ? next.file : null
+      if (file !== null && fileOfEditor(latestEditor) !== file) {
+        window.dispatchEvent(new CustomEvent('uplc-debug-open-pou', { detail: { name: file, line } }))
+      }
     })
     return unsubscribe
   }, [])
 
-  // 断点：字形边距点击 → 会话切换；字形与徽标按会话清单全量重刷。
+  // 断点：字形边距点击 → 会话切换 + 回写工程（debugBreakpoints 随工程持久化）；
+  // 字形与徽标按会话清单全量重刷。
   useEffect(() => {
     registerBreakpointHandler((editor: unknown, line: number) => {
       const session = getWebDebugSession()
@@ -141,7 +207,46 @@ export function DebugToolbar(): JSX.Element {
         all.filter((entry) => entry.file === file).map((entry) => entry.line),
       )
       setBreakpointCount(all.length)
+      persistBreakpoints(session)
     })
+  }, [])
+
+  // 从工程加载断点（打开/切换工程时）；store 任意变化都回调，按签名幂等。
+  // best-effort：无 composition root（单测环境）时整段跳过。
+  const loadedKeyRef = useRef<string>('@none')
+  const loadedSignatureRef = useRef<string>('')
+  useEffect(() => {
+    let unsubscribe: (() => void) | undefined
+    try {
+      const store = appStore()
+      const syncFromProject = () => {
+        const session = getWebDebugSession()
+        const project = store.getState().project
+        const key = project?.meta.path ?? project?.meta.name ?? '@none'
+        const serialized = project?.data?.debugBreakpoints
+        const signature = JSON.stringify(serialized ?? null)
+        if (key === loadedKeyRef.current && signature === loadedSignatureRef.current) {
+          return
+        }
+        loadedKeyRef.current = key
+        loadedSignatureRef.current = signature
+        applySerializedBreakpoints(session, serialized)
+        const all = session.getBreakpoints()
+        setBreakpointCount(all.length)
+        const file = fileOfEditor(latestEditor)
+        if (file !== '') {
+          setBreakpointGlyphs(
+            latestEditor,
+            all.filter((entry) => entry.file === file).map((entry) => entry.line),
+          )
+        }
+      }
+      syncFromProject()
+      unsubscribe = store.subscribe(syncFromProject)
+    } catch {
+      // 无 composition root（单测环境）：跳过工程加载。
+    }
+    return () => unsubscribe?.()
   }, [])
 
   const active = state?.active === true

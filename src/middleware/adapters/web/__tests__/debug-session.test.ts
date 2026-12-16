@@ -454,20 +454,6 @@ describe('步进', () => {
     expect(state).toMatchObject({ active: true, stopped: true, line: 1, file: 'Main', cycle: 13 })
   })
 
-  it('跨文件断点（当前调试文件无）+ completed：不链，退出调试态', async () => {
-    const { session, fake, sim } = createHarness()
-    await session.start()
-    // 断点都在 Helper（未同步到当前文件 Main 的会话断点集）→ 无可停之处。
-    session.toggleBreakpoint(1, 'Helper')
-    fake.queue({ cycle: 14, line: null, column: null, completed: true })
-
-    const state = await session.resume()
-
-    expect(fake.calls.filter((call) => call === 'debugContinue')).toHaveLength(1)
-    expect(sim.resumeCount).toBe(1)
-    expect(state).toEqual({ active: false, stopped: false, line: null, file: null, cycle: 14 })
-  })
-
   it('completed 退出后再步进：非调试态 no-op（不驱动会话）', async () => {
     const { session, fake } = createHarness()
     await session.start()
@@ -548,20 +534,30 @@ describe('断点', () => {
     expect(fake.added).toEqual([19])
   })
 
-  it('跨文件断点只记录不下发（v1）；会话停到该文件时重同步生效', async () => {
+  it('跨文件断点同样下发（全文件同步）：Helper 断点换算拼接 10 行', async () => {
     const { session, fake } = createHarness()
     await session.start()
     fake.calls.length = 0
 
     expect(session.toggleBreakpoint(1, 'Helper')).toBe(true)
     await flush()
-    expect(fake.added).toEqual([])
-    expect(session.getBreakpoints()).toEqual([{ file: 'Helper', line: 1 }])
-
-    // 停进 Helper（拼接 10 行）→ 文件变化触发重同步，Helper 断点（拼接 10 行）生效。
-    fake.queue({ cycle: 1, line: 10, column: 1, completed: false })
-    await session.step()
     expect(fake.added).toEqual([10])
+    expect(session.getBreakpoints()).toEqual([{ file: 'Helper', line: 1 }])
+  })
+
+  it('跨文件断点同样拦住链式 continue：completed 后续跑直到断点停住', async () => {
+    const { session, fake, sim } = createHarness()
+    await session.start()
+    // 断点在 Helper（非入口文件）——全文件下发后同样生效。
+    session.toggleBreakpoint(1, 'Helper')
+    fake.queue({ cycle: 15, line: null, column: null, completed: true })
+    fake.queue({ cycle: 16, line: 10, column: 1, completed: false })
+
+    const state = await session.resume()
+
+    expect(fake.calls.filter((call) => call === 'debugContinue')).toHaveLength(2)
+    expect(sim.resumeCount).toBe(0)
+    expect(state).toMatchObject({ active: true, stopped: true, line: 1, file: 'Helper', cycle: 16 })
   })
 
   it('非法入参不入清单', () => {

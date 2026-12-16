@@ -481,6 +481,11 @@ export interface PLCProjectData {
     global?: string[]
     pous?: Record<string, string[]>
   }
+  /**
+   * 语句级调试断点：POU 名 → 编辑器行号（body 首行 = 1）列表。
+   * 随工程保存/加载（web 调试条的断点清单持久化在这里）。
+   */
+  debugBreakpoints?: Record<string, number[]>
   /** Project-scope opaque data a VPP screen owns under its (packageId, screenId) key. */
   vppExtensions?: Record<string, Record<string, unknown>>
   /** Absent when the project has no `hmi/` folder. */

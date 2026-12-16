@@ -1073,3 +1073,25 @@ describe('the configurator and I/O Mapping screens save and revert as one', () =
     })
   })
 })
+
+describe('debugBreakpoints 随工程落盘', () => {
+  const projectJsonOf = (contents: Record<string, string>) =>
+    JSON.parse(contents['project.json'] as string) as { data: { debugBreakpoints?: Record<string, number[]> } }
+
+  it('有断点 → project.json 携带 debugBreakpoints；无断点 → 字段缺省（基线形状不变）', () => {
+    const empty = buildAllProjectFileContentsPure(store)
+    expect('debugBreakpoints' in projectJsonOf(empty).data).toBe(false)
+
+    store.getState().projectActions.setDebugBreakpoints({ Main: [3, 1], Helper: [7] })
+    const withBreakpoints = buildAllProjectFileContentsPure(store)
+    expect(projectJsonOf(withBreakpoints).data.debugBreakpoints).toEqual({ Main: [3, 1], Helper: [7] })
+  })
+
+  it('setDebugBreakpoints 回写工程数据并标记未保存（既有文件条目翻转）', () => {
+    store.getState().fileActions.addFile({ name: 'project.json', type: 'program', filePath: '/project.json' })
+    store.getState().fileActions.updateFile({ name: 'project.json', saved: true })
+    store.getState().projectActions.setDebugBreakpoints({ Main: [2] })
+    expect(store.getState().project.data.debugBreakpoints).toEqual({ Main: [2] })
+    expect(store.getState().files['project.json']?.saved).toBe(false)
+  })
+})

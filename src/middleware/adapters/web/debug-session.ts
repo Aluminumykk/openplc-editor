@@ -32,11 +32,11 @@
  *   每节记录 bodyOffset（body 起始行距节起始行的距离，节起始行 = 0），
  *   编辑器行号 ↔ 节行号 ↔ 拼接源行号（rbcpp 坐标）经 bodyOffset 在边界
  *   互换；后两个坐标空间不对外暴露。
- * - 断点（v1）：清单记录 {file, 编辑器行号}；每次 toggle 后全清重加（wasm
+ * - 断点：清单记录 {file, 编辑器行号}；每次 toggle 后全清重加（wasm
  *   会话只有全清/单加接口），下发时换算成拼接源行号。无会话时只记录，
- *   会话建立（start）后补同步。仅当前调试文件（state.file）的断点真正
- *   下发；跨文件断点只记录（getBreakpoints 可见），会话停到该文件时随
- *   重同步自动生效——全文件断点同时生效留待 v2。
+ *   会话建立（start）后补同步。全文件下发——跨文件断点同样生效，执行
+ *   停到该文件时 UI 自动切页（wdb 的 uplc-debug-open-pou 事件）。断点随
+ *   工程持久化（project.data.debugBreakpoints）。
  */
 
 import type { ProjectSessionContext } from './plc-project-context'
@@ -85,6 +85,8 @@ export interface WebDebugSession {
   toggleBreakpoint(line: number, file: string): boolean
   /** 断点清单（line 为编辑器行号）。 */
   getBreakpoints(): Array<{ file: string; line: number }>
+  /** 某文件某行是否已设断点（加载持久化断点时幂等应用用）。 */
+  isBreakpointSet(file: string, line: number): boolean
   clearAllBreakpoints(): Promise<void>
   /** 编辑器行号 → 会话（拼接源）行号；null = 无 bodyOffset 信息 / 越界。 */
   editorLineToSessionLine(file: string, editorLine: number): number | null
@@ -331,8 +333,9 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
   /**
    * 断点全量同步：先清后逐个加（wasm 会话只有全清/单加接口）。
    * 目标 = 当前仿真会话；无会话（或不在调试态）时只记录，start 后补同步。
-   * v1：仅当前调试文件（state.file）的断点真正下发；跨文件断点只记录在
-   * 清单里（getBreakpoints 可见），会话停到该文件时随重同步生效。
+   * 全文件下发：跨文件断点同样换算拼接源行号下发（执行停到该文件即生效），
+   * 不再限于当前调试文件——v1 的"只记录当前文件"会让跨文件断点永远等不到
+   * 停点而形同虚设。
    * 下发失败（会话死等）静默：清单仍是事实源，下次 toggle/start 重同步。
    */
   async function syncBreakpoints(): Promise<void> {
@@ -344,10 +347,6 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
       await current.debugClearBreakpoints()
       const skipped: Array<{ file: string; line: number; reason: string }> = []
       for (const breakpoint of breakpoints) {
-        if (breakpoint.file !== state.file) {
-          skipped.push({ ...breakpoint, reason: `非当前调试文件（当前=${String(state.file)}）` })
-          continue
-        }
         const combined = toCombinedLine(breakpoint.file, breakpoint.line)
         if (combined === null) {
           skipped.push({ ...breakpoint, reason: '行号换算失败（无节映射/body/越界）' })
@@ -434,9 +433,8 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
           ? session.debugStepOut()
           : session.debugContinue()
 
-  /** resume 链下去是否"有可能停住"：当前调试文件有已同步到会话的断点。 */
-  const hasEffectiveBreakpoint = (file: string | null): boolean =>
-    file !== null && breakpoints.some((breakpoint) => breakpoint.file === file)
+  /** resume 链下去是否"有可能停住"：清单里有任何断点（全文件已下发到会话）。 */
+  const hasEffectiveBreakpoint = (): boolean => breakpoints.length > 0
 
   async function runStep(kind: StepKind): Promise<StatementDebugState> {
     if (!state.active) {
@@ -447,7 +445,6 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
       return { ...state }
     }
     const myEpoch = epoch
-    const runFile = state.file
     const current = sim.getActiveSession()
     if (current === null) {
       // 调试中仿真被停：会话死清理。
@@ -465,7 +462,7 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
         result.completed &&
         epoch === myEpoch &&
         sim.getActiveSession() !== null &&
-        (kind !== 'resume' || hasEffectiveBreakpoint(runFile))
+        (kind !== 'resume' || hasEffectiveBreakpoint())
       ) {
         chain += 1
         if (chain > 10_000) {
@@ -593,6 +590,7 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
     resume: () => runStep('resume'),
     toggleBreakpoint,
     getBreakpoints,
+    isBreakpointSet,
     clearAllBreakpoints,
     evaluate,
     editorLineToSessionLine,

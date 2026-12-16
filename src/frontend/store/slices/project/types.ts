@@ -107,6 +107,8 @@ export type ProjectResponse = {
 export type ProjectActions = {
   // Project state
   setProject: (state: ProjectState) => void
+  /** 语句级调试断点回写（POU 名 → 编辑器行号）；触发工程未保存态。 */
+  setDebugBreakpoints: (breakpoints: Record<string, number[]>) => void
   setPous: (pous: PLCProjectData['pous']) => void
   clearProjects: () => void
   clearPendingDeletions: () => void

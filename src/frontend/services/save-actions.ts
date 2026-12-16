@@ -89,6 +89,9 @@ function buildProjectJsonContent(state: StoreState): string {
     ? Object.fromEntries(Object.entries(rawVppExtensions).filter(([, screens]) => Object.keys(screens).length > 0))
     : undefined
   const hasVppExtensions = prunedVppExtensions !== undefined && Object.keys(prunedVppExtensions).length > 0
+  // 断点只在非空时落盘：从未用过断点的工程保持字节不变的基线形状。
+  const debugBreakpoints = project.data.debugBreakpoints
+  const hasBreakpoints = debugBreakpoints !== undefined && Object.keys(debugBreakpoints).length > 0
   return JSON.stringify(
     {
       meta: { name: project.meta.name, type: metaType },
@@ -101,6 +104,7 @@ function buildProjectJsonContent(state: StoreState): string {
         configuration: project.data.configurations,
         libraries,
         debugVariables,
+        ...(hasBreakpoints ? { debugBreakpoints } : {}),
         ...(hasVppExtensions ? { vppExtensions: prunedVppExtensions } : {}),
       },
     },

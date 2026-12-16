@@ -87,6 +87,7 @@ interface IpcProjectResponse {
           servers?: unknown[]
           remoteDevices?: unknown[]
           debugVariables?: { global?: string[]; pous?: Record<string, string[]> }
+          debugBreakpoints?: Record<string, number[]>
         }
       }
       pous: IpcPou[]
@@ -189,6 +190,13 @@ function mapIpcResponse(
           ? { libraryManifest: (content as { libraryManifest?: string }).libraryManifest }
           : {}),
         debugVariables: content.project.data.debugVariables,
+        // 语句级调试断点：主进程原样带回（可选，旧主进程没有此字段）。
+        ...((content.project.data as { debugBreakpoints?: Record<string, number[]> }).debugBreakpoints
+          ? {
+              debugBreakpoints: (content.project.data as { debugBreakpoints?: Record<string, number[]> })
+                .debugBreakpoints,
+            }
+          : {}),
       },
       deviceConfiguration: content.deviceConfiguration,
       devicePinMapping: content.devicePinMapping,

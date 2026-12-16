@@ -611,6 +611,9 @@ export function parseProjectFiles(
       libraries: (data.libraries as ParsedProjectData['projectData']['libraries']) ?? [],
       ...(metaType === 'plc-library' ? { libraryManifest } : {}),
       debugVariables: data.debugVariables as ParsedProjectData['projectData']['debugVariables'],
+      ...(data.debugBreakpoints
+        ? { debugBreakpoints: data.debugBreakpoints as Record<string, number[]> }
+        : {}),
       ...(data.vppExtensions
         ? { vppExtensions: data.vppExtensions as ParsedProjectData['projectData']['vppExtensions'] }
         : {}),

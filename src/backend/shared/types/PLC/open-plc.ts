@@ -1015,6 +1015,8 @@ const PLCProjectDataSchema = z.object({
    *  `.st`/`.il`/etc. files).  Optional / undefined for PLC projects. */
   libraryManifest: z.string().optional(),
   debugVariables: PLCDebugVariablesSchema,
+  /** 语句级调试断点：POU 名 → 编辑器行号列表（可选；旧工程没有此字段）。 */
+  debugBreakpoints: z.record(z.string(), z.array(z.number())).optional(),
   deletedPous: z
     .array(
       z.object({
