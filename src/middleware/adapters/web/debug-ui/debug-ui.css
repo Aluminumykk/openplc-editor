@@ -120,7 +120,7 @@
   }
 }
 
-/* 状态点：灰=就绪 琥珀=运行中 绿=已停止 红=错误；title 带全文。 */
+/* 状态点：灰=就绪 蓝=等待仿真 琥珀=运行中 绿=已停止 红=错误；title 带全文。 */
 .wdb-strip-status {
   width: 9px;
   height: 9px;
@@ -129,6 +129,11 @@
 
 .wdb-strip-status-idle {
   background: #6b7280;
+}
+
+.wdb-strip-status-waiting {
+  background: #38bdf8;
+  animation: wdb-mock-pulse 1.6s ease-in-out infinite;
 }
 
 .wdb-strip-status-running {

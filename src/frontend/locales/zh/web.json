@@ -9,6 +9,7 @@
     "pause": "暂停",
     "evaluatePlaceholder": "输入表达式，回车求值",
     "stateStopped": "已停止",
+    "stateWaiting": "等待仿真启动（调试已启用）",
     "stateRunning": "运行中",
     "stateIdle": "就绪",
     "breakpoints": "断点",

@@ -442,6 +442,7 @@ export function createUplcApi(deps: UplcBridgeDeps): UplcApi {
   const debugStatePayload = (state: StatementDebugState) => ({
     active: state.active,
     stopped: state.stopped,
+    waiting: state.waiting === true,
     file: state.file,
     line: state.line,
     cycle: state.cycle,

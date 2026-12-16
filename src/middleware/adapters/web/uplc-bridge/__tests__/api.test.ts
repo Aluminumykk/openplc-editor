@@ -499,14 +499,24 @@ describe('vars.*', () => {
 })
 
 describe('debug.*（接线 WebDebugSession，与调试条同一状态机）', () => {
-  it('无仿真：start → -32002；stop → ok；步进族返回 idle 调试态', async () => {
+  beforeEach(async () => {
+    // 会话是文件级单例、状态在用例间共享：每个用例前归位到 idle。
+    await createUplcApi(makeDeps()).invoke('debug.stop')
+  })
+
+  it('无仿真：start 进入待命（ok），state.get 可见，步进族保持待命，stop 取消', async () => {
     const api = createUplcApi(makeDeps())
-    await expectBridgeError(api.invoke('debug.start', {}), BRIDGE_ERROR.NOT_RUNNING)
-    expect(await api.invoke('debug.stop', {})).toEqual({ ok: true })
+    expect(await api.invoke('debug.start', {})).toEqual({ ok: true })
+    const armed = (await api.invoke('state.get', {})) as { debug: { active: boolean; waiting?: boolean } }
+    expect(armed.debug.active).toBe(true)
+    expect(armed.debug.waiting).toBe(true)
     for (const method of ['debug.step', 'debug.stepOver', 'debug.stepOut', 'debug.continue']) {
-      const state = (await api.invoke(method, {})) as { active: boolean; stopped: boolean }
-      expect(state.active).toBe(false)
+      const state = (await api.invoke(method, {})) as { active: boolean; waiting?: boolean }
+      expect(state.waiting).toBe(true)
     }
+    expect(await api.invoke('debug.stop', {})).toEqual({ ok: true })
+    const idle = (await api.invoke('state.get', {})) as { debug: { active: boolean } }
+    expect(idle.debug.active).toBe(false)
   })
 
   it('断点增删清 + 求值未启动拒绝', async () => {
@@ -587,19 +597,32 @@ describe('debug.selftest（快速自测）', () => {
   const withProject = (): UplcBridgeDeps =>
     makeDeps({}, makeState({ meta: { name: 'P', path: '/webdir/p' }, data: PROJECT_DATA }))
 
-  it('mock 端口下 sim 起、debug.start 因无真实会话失败 → ok:false + 逐步 trace', async () => {
+  beforeEach(async () => {
+    // 会话是文件级单例、状态在用例间共享：每个用例前归位到 idle。
+    await createUplcApi(makeDeps()).invoke('debug.stop')
+  })
+
+  it('mock 端口下：debug.start 进待命，continue 保持待命，完整 trace 收尾 ok', async () => {
     const deps = withProject()
     const api = createUplcApi(deps)
     const result = (await api.invoke('debug.selftest', { cycles: 3 })) as {
       ok: boolean
       wasm: boolean
-      trace: Array<{ step: string; ok?: boolean }>
+      trace: Array<{ step: string; waiting?: boolean }>
     }
-    expect(result.ok).toBe(false)
+    expect(result.ok).toBe(true)
     expect(result.wasm).toBe(false)
-    expect(result.trace.map((entry) => entry.step)).toEqual(['sim.start', 'debug.start'])
-    expect(result.trace[1].ok).toBe(false)
-    // sim.start 走了 loadFirmware（mock 成功）。
+    expect(result.trace.map((entry) => entry.step)).toEqual([
+      'sim.start',
+      'debug.start',
+      'breakpoints.load',
+      'continue#1',
+      'continue#2',
+      'continue#3',
+      'debug.stop',
+    ])
+    // 仿真会话是 mock 的（模块级 sim 未起）：debug.start 进待命，continue 不驱动会话。
+    expect(result.trace[3].waiting).toBe(true)
     expect(deps.simulatorPort.loadFirmware).toHaveBeenCalled()
   })
 

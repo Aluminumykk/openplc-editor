@@ -7,8 +7,10 @@
  * 操作（debugBegin / Step / StepOver / StepOut / Continue / 断点 / 求值）。
  *
  * 状态机：
- * - ▶ start()：需仿真在跑（isSimScanRunning，否则 state.error='仿真未运行'
- *   并 reject）→ 暂停扫描循环 → 同一会话 debugBegin()（停在扫描入口）。
+ * - ▶ start()：进入调试态。**不要求仿真在跑**——仿真已在跑则立即暂停扫描
+ *   循环 + 同一会话 debugBegin（停在扫描入口）；仿真未跑则进「待命」态
+ *   （waiting=true），仿真启动广播 uplc-sim-started 时在任何自由 tick 之前
+ *   同步接管——第一周期的第一条语句起就在调试控制之下（早期周期可调试）。
  * - 单步族 / ⏩：debugStep / debugStepOver / debugStepOut / debugContinue；
  *   completed=true（本周期语句跑完）**不退出调试态**——链式续跑下一周期
  *   （rbcpp debug_run 周期完成后自动进入下一周期），直到断点停住、用户 ⏹
@@ -59,6 +61,11 @@ export interface StatementDebugState {
   active: boolean
   /** 停在语句边界等待指令（链式跨周期运行中为 false）。 */
   stopped: boolean
+  /**
+   * 待命：调试已启用但仿真未启动——不 reject，仿真一起动即在扫描入口停住
+   * （零自由周期，早期语句可调试）。仅该态为 true，其余情况字段缺省。
+   */
+  waiting?: boolean
   /** 当前停点：编辑器行号（state.file 的 POU 模型内行号，body 首行 = 1）；未停点或定位不到为 null。 */
   line: number | null
   /** 当前停点所在节（文件）名；未停点或定位不到为 null。 */
@@ -72,9 +79,12 @@ export interface StatementDebugState {
 /** 语句级调试会话（骑在仿真会话上，见文件头状态机）。 */
 export interface WebDebugSession {
   getState(): StatementDebugState
-  /** 进入调试态：需仿真在跑；暂停扫描循环 + 同一会话 debugBegin。 */
+  /**
+   * 进入调试态：仿真已在跑 → 立即暂停扫描循环 + debugBegin（停在扫描入口）；
+   * 仿真未跑 → 待命（waiting=true），仿真启动时零自由周期接管。
+   */
   start(): Promise<void>
-  /** 暂停：只停扫描循环，会话保留（销毁唯一入口 = 仿真停止），退出调试态。 */
+  /** 暂停/退出调试态（含取消待命）；只停扫描循环，会话保留（销毁唯一入口 = 仿真停止）。 */
   stop(): Promise<void>
   step(): Promise<StatementDebugState>
   stepOver(): Promise<StatementDebugState>
@@ -375,37 +385,71 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
       epoch += 1
       setState(idleState())
       if (!sim.isScanRunning()) {
-        throw failAndReject('仿真未运行')
+        // 待命（armed）：调试先于仿真启用。不 reject——仿真启动广播
+        // uplc-sim-started 时零自由周期接管（任何扫描 tick 之前同步暂停）。
+        armWaiting()
+        return
       }
-      if (!(await sim.pauseScan())) {
-        throw failAndReject('仿真未运行')
-      }
-      const session = sim.getActiveSession()
-      if (session === null) {
-        throw failAndReject('仿真未运行')
-      }
-      const context = resolveContext()
-      const source = context?.source ?? null
-      sections = source === null ? [] : buildSourceMap(source)
-      totalLines = source === null ? 0 : source.split('\n').length
-      try {
-        await session.debugBegin()
-      } catch (error) {
-        // 会话归仿真器所有：失败只报错，不动会话（仿真继续跑）。
-        throw failAndReject(errorMessage(error))
-      }
-      const entry = context?.entry ?? null
-      setState({
-        active: true,
-        stopped: true,
-        line: null,
-        file: entry === null ? null : sectionFileOf(entry),
-        cycle: 0,
-      })
-      await syncBreakpoints()
+      await beginOnActiveSession()
     } finally {
       starting = false
     }
+  }
+
+  /** 待命态：调试已启用，等仿真启动。 */
+  const armWaiting = (): void => {
+    setState({ active: true, stopped: false, waiting: true, line: null, file: null, cycle: 0 })
+  }
+
+  /**
+   * 仿真已在跑时的开始路径：暂停扫描循环 → 同一会话 debugBegin → 停在扫描入口。
+   * 调用前必须已确认 sim.isScanRunning()（takeover 路径由事件保证）。
+   */
+  const beginOnActiveSession = async (): Promise<void> => {
+    if (!(await sim.pauseScan())) {
+      throw failAndReject('仿真未运行')
+    }
+    const session = sim.getActiveSession()
+    if (session === null) {
+      throw failAndReject('仿真未运行')
+    }
+    const context = resolveContext()
+    const source = context?.source ?? null
+    sections = source === null ? [] : buildSourceMap(source)
+    totalLines = source === null ? 0 : source.split('\n').length
+    try {
+      await session.debugBegin()
+    } catch (error) {
+      // 会话归仿真器所有：失败只报错，不动会话（仿真继续跑）。
+      throw failAndReject(errorMessage(error))
+    }
+    const entry = context?.entry ?? null
+    setState({
+      active: true,
+      stopped: true,
+      line: null,
+      file: entry === null ? null : sectionFileOf(entry),
+      cycle: 0,
+    })
+    await syncBreakpoints()
+  }
+
+  /** 仿真启动广播 → 待命会话接管。beginOnActiveSession 首语句即 pauseScan
+   *  调用（同步执行于本任务），首 tick（interval ≥ 周期毫秒）前扫描已停。 */
+  const takeoverOnSimStarted = (): void => {
+    if (!state.active || state.waiting !== true) {
+      return
+    }
+    beginOnActiveSession().catch((error: unknown) => {
+      // begin 失败（源码级错误等）：报错并保持非调试态。
+      setState({ ...idleState(), error: errorMessage(error) })
+    })
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('uplc-sim-started', () => {
+      takeoverOnSimStarted()
+    })
   }
 
   const sectionFileOf = (name: string): string | null =>
@@ -442,6 +486,10 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
         // 非调试态 ⏩：恢复扫描循环（⏹ 暂停后回到连续运行）。
         await sim.resumeScan()
       }
+      return { ...state }
+    }
+    if (state.waiting === true) {
+      // 待命（仿真未启动）：没有可驱动的会话，保持待命。
       return { ...state }
     }
     const myEpoch = epoch

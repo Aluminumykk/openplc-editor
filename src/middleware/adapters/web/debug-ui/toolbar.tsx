@@ -133,26 +133,28 @@ interface ControlDef {
   key: string
   glyph: string
   label: string
-  disabled: (active: boolean, stopped: boolean, simRunning: boolean) => boolean
+  disabled: (active: boolean, stopped: boolean, waiting: boolean, simRunning: boolean) => boolean
   run: (session: ReturnType<typeof getWebDebugSession>) => unknown
 }
 
 /**
- * 禁用矩阵（simRunning = 仿真会话存活，扫描循环可能正被调试/暂停停着）：
- * - ▶ 开始：仿真在跑且非调试态才可用。
+ * 禁用矩阵（simRunning = 仿真会话存活，扫描循环可能正被调试/暂停停着；
+ * waiting = 调试已启用但仿真未启动）：
+ * - ▶ 开始：非调试态即可用——不要求仿真在跑；仿真未跑时进「待命」，
+ *   仿真一启动即在扫描入口停住（第一周期即可调试）。
  * - 单步族：调试态且停在语句上。
- * - ⏩ 继续：调试态（debugContinue，断点间链式运行）或非调试态且仿真在跑
- *   （恢复扫描）。
- * - ⏹ 暂停：仿真在跑即可用——调试态下它是打断链式执行的出口（epoch 中止），
+ * - ⏩ 继续：调试态非待命（debugContinue，断点间链式运行）或非调试态且
+ *   仿真在跑（恢复扫描）；待命时无会话可驱动，禁用。
+ * - ⏹ 暂停：调试态（含待命）或仿真在跑——它是链式运行的打断出口，
  *   语义 = 暂停扫描循环 + 退出调试态（会话保留，销毁唯一入口 = 仿真停止）。
  */
 const CONTROLS: ControlDef[] = [
-  { key: 'start', glyph: '▶', label: 'debug.start', disabled: (a, _s, simRunning) => a || !simRunning, run: (s) => s.start() },
+  { key: 'start', glyph: '▶', label: 'debug.start', disabled: (a) => a, run: (s) => s.start() },
   { key: 'step', glyph: '↧', label: 'debug.step', disabled: (a, s) => !a || !s, run: (s) => s.step() },
   { key: 'stepOver', glyph: '⤳', label: 'debug.stepOver', disabled: (a, s) => !a || !s, run: (s) => s.stepOver() },
   { key: 'stepOut', glyph: '↥', label: 'debug.stepOut', disabled: (a, s) => !a || !s, run: (s) => s.stepOut() },
-  { key: 'resume', glyph: '⏩', label: 'debug.resume', disabled: (a, _s, simRunning) => !a && !simRunning, run: (s) => s.resume() },
-  { key: 'stop', glyph: '⏹', label: 'debug.pause', disabled: (_a, _s, simRunning) => !simRunning, run: (s) => s.stop() },
+  { key: 'resume', glyph: '⏩', label: 'debug.resume', disabled: (a, _s, w, simRunning) => w || (!a && !simRunning), run: (s) => s.resume() },
+  { key: 'stop', glyph: '⏹', label: 'debug.pause', disabled: (a, _s, _w, simRunning) => !a && !simRunning, run: (s) => s.stop() },
 ]
 
 export function DebugToolbar(): JSX.Element {
@@ -277,12 +279,15 @@ export function DebugToolbar(): JSX.Element {
       })
   }, [stopped])
 
-  // 状态文本（状态点的 title）：error 优先 → 已停止 @ file:line → 运行中 → 就绪。
+  // 状态文本（状态点的 title）：error 优先 → 待命（等仿真）→ 已停止 @ file:line → 运行中 → 就绪。
   let statusText: string
-  let statusKind: 'error' | 'stopped' | 'running' | 'idle'
+  let statusKind: 'error' | 'waiting' | 'stopped' | 'running' | 'idle'
   if (error !== null && error !== '') {
     statusText = error
     statusKind = 'error'
+  } else if (active && state?.waiting === true) {
+    statusText = t('debug.stateWaiting')
+    statusKind = 'waiting'
   } else if (stopped) {
     const file = state?.file ?? null
     const line = state?.line ?? null
@@ -303,7 +308,7 @@ export function DebugToolbar(): JSX.Element {
           key={control.key}
           type='button'
           className={`wdb-strip-btn wdb-strip-${control.key}`}
-          disabled={control.disabled(active, stopped, simRunning)}
+          disabled={control.disabled(active, stopped, state?.waiting === true, simRunning)}
           title={t(control.label)}
           onClick={() => invoke(control.run)}
         >

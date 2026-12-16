@@ -231,6 +231,11 @@ export function createWebSimulatorAdapter(deps: WebSimulatorAdapterDeps = {}): S
       running = true
       loop.start()
       setActive(session, loop, true)
+      // 调试待命接管的通知：监听器（debug-session）同步暂停循环——
+      // 事件在本任务内派发，首 tick（interval ≥ 周期毫秒）尚未到，零自由周期。
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('uplc-sim-started'))
+      }
       return { success: true }
     },
 

@@ -101,6 +101,7 @@ function dispatchEditorEvent(editor: unknown): void {
 type FakeDebugState = {
   active: boolean
   stopped: boolean
+  waiting?: boolean
   line: number | null
   file: string | null
   cycle: number
@@ -195,12 +196,12 @@ describe('DebugToolbar 按钮禁用矩阵', () => {
     expect(button(t('debug.evaluate')).disabled).toBe(true)
   })
 
-  it('仿真未运行："开始"/"暂停"/"继续"全禁用（开始需仿真在跑）', () => {
+  it('仿真未运行 + 非调试态：仅"开始"可用（点击进待命），其余全禁用', () => {
     mockIsSimRunning.mockReturnValue(false)
     render(<DebugToolbar />)
 
+    expect(button(t('debug.start')).disabled).toBe(false)
     for (const label of [
-      t('debug.start'),
       t('debug.pause'),
       t('debug.resume'),
       t('debug.step'),
@@ -210,6 +211,19 @@ describe('DebugToolbar 按钮禁用矩阵', () => {
       expect(button(label).disabled).toBe(true)
     }
     expect(button(t('debug.evaluate')).disabled).toBe(true)
+  })
+
+  it('激活且等待仿真（waiting）：仅"暂停"可用（取消待命）', () => {
+    render(<DebugToolbar />)
+    pushState({ ...STOPPED, stopped: false, waiting: true })
+
+    expect(button(t('debug.start')).disabled).toBe(true)
+    expect(button(t('debug.pause')).disabled).toBe(false)
+    for (const label of [t('debug.resume'), t('debug.step'), t('debug.stepOver'), t('debug.stepOut')]) {
+      expect(button(label).disabled).toBe(true)
+    }
+    expect(button(t('debug.evaluate')).disabled).toBe(true)
+    expect(statusDot().classList.contains('wdb-strip-status-waiting')).toBe(true)
   })
 
   it('激活且运行中（stopped=false）："继续"/"暂停"可用（⏹ = 打断链式执行的出口），开始/单步族/求值禁用', () => {

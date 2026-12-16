@@ -276,12 +276,49 @@ const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 
 // ---------------------------------------------------------------------------
 
 describe('start', () => {
-  it('仿真未运行：reject + state.error，不暂停', async () => {
+  it('仿真未运行：进入待命态（不 reject），仿真启动即零自由周期接管', async () => {
     const { session, sim } = createHarness()
     sim.running = false
-    await expect(session.start()).rejects.toThrow('仿真未运行')
-    expect(session.getState()).toMatchObject({ active: false, error: '仿真未运行' })
+    await session.start()
+    // 待命：调试已启用，等仿真。
+    expect(session.getState()).toMatchObject({ active: true, waiting: true, stopped: false })
     expect(sim.pauseCount).toBe(0)
+
+    // 仿真启动（广播事件）→ 同步暂停 + debugBegin + 停在扫描入口。
+    sim.running = true
+    window.dispatchEvent(new CustomEvent('uplc-sim-started'))
+    await flush()
+    expect(sim.pauseCount).toBe(1)
+    expect(session.getState()).toEqual({ active: true, stopped: true, line: null, file: 'Main', cycle: 0 })
+  })
+
+  it('待命中途 ⏹：取消待命；之后的仿真启动不再接管', async () => {
+    const { session, sim } = createHarness()
+    sim.running = false
+    await session.start()
+    expect(session.getState().waiting).toBe(true)
+
+    await session.stop()
+    expect(session.getState()).toMatchObject({ active: false })
+
+    sim.running = true
+    window.dispatchEvent(new CustomEvent('uplc-sim-started'))
+    await flush()
+    expect(sim.pauseCount).toBe(0)
+    expect(session.getState().active).toBe(false)
+  })
+
+  it('待命态步进/继续：无会话可驱动，原样返回保持待命', async () => {
+    const { session, fake, sim } = createHarness()
+    sim.running = false
+    await session.start()
+    fake.calls.length = 0
+
+    const stepped = await session.step()
+    expect(stepped.waiting).toBe(true)
+    const resumed = await session.resume()
+    expect(resumed.waiting).toBe(true)
+    expect(fake.calls).toEqual([])
   })
 
   it('暂停扫描循环 + 同一会话 debugBegin + 进入调试态', async () => {

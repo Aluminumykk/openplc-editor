@@ -9,6 +9,7 @@
     "pause": "Pause",
     "evaluatePlaceholder": "Evaluate expression…",
     "stateStopped": "Stopped",
+    "stateWaiting": "Waiting for simulation (debug armed)",
     "stateRunning": "Running",
     "stateIdle": "Ready",
     "breakpoints": "Breakpoints",
