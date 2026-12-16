@@ -1,7 +1,7 @@
 /**
  * Web RuntimePort stub — 目标运行时（OpenPLC Runtime v3/v4 bootloader + REST）
  * 是桌面/云产品能力；本构建不与真实 runtime 通信，全部方法明确拒绝。
- * UE 内嵌模式接 JS 桥后，debugger 口承担监视，此处仍保持不可用。
+ * 宿主内嵌模式接 JS 桥后，debugger 口承担监视，此处仍保持不可用。
  */
 
 import type { BootloaderPort, RuntimePort } from '../../shared/ports/runtime-port'

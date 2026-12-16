@@ -59,7 +59,7 @@ export function createWebDeviceAdapter(): DevicePort {
             defaultDout: splitPins(data.default_dout),
           },
           ...(data.debug ? { debug: data.debug } : {}),
-          // USCADA 形态：没有真实 runtime/设备连接，主动声明能力关闭——
+          // 嵌入形态：没有真实 runtime/设备连接，主动声明能力关闭——
           // resolveTargetCapabilities 以声明块为准（缺省字段才回退预设），
           // 关闭后 Remote Devices 入口、EtherCAT 协议项等被上游自身门控隐藏。
           capabilities: {

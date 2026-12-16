@@ -20,7 +20,7 @@
   --primary-light: #acacac; /* 品牌边框色（.box / border-brand-light 系列） */
 }
 
-/* 文档/社区外链入口（data-doc-entry）：指向 edge.autonomylogic.com，USCADA
+/* 文档/社区外链入口（data-doc-entry）：指向 edge.autonomylogic.com，嵌入形态
    暂不接；后续自有文档上 GitHub 静态托管后再替换恢复（见待办事项.md） */
 [data-doc-entry] {
   display: none !important;
@@ -31,7 +31,7 @@
   background-color: #1c1c1c;
 }
 
-/* 隐藏 USCADA 形态不用的入口（USCADA 没有真实 runtime/服务器/远程设备/HMI）：
+/* 隐藏嵌入形态不用的入口（没有真实 runtime/服务器/远程设备/HMI）：
    - 创建元素卡片：稳定钩子 data-testid（上游自带）
    - 资源树分支：data-branch（本项目给 ProjectTreeBranch 加的一行 data 属性）
    Remote Devices 的卡片与分支已由 device-adapter 能力声明关闭（见该文件），

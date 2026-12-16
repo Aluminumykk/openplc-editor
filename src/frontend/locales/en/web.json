@@ -19,14 +19,14 @@
     "runtimeMock": "PLC runtime: in-memory fallback (program not executed, debugging/breakpoints ineffective)"
   },
   "debugger": {
-    "notConnected": "Debugging and monitoring are only available inside the UE-embedded editor.",
+    "notConnected": "Debugging and monitoring are only available inside the host-embedded editor.",
     "projectUnavailable": "No open project to simulate — open a project first.",
     "releaseUnsupported": "Releasing a force is not supported by the browser runtime (rbcpp).",
     "unknownVariable": "Unknown debug variable index: {{index}}",
     "valueDecodeFailed": "Cannot decode the value for variable {{index}} ({{type}})."
   },
   "compiler": {
-    "notAvailable": "Compilation runs in the UE-hosted runtime (rbcpp), not in the browser build.",
+    "notAvailable": "Compilation runs in the host-side runtime (rbcpp); this build variant ships no compiler.",
     "checkPassed": "rbcpp check passed — program ST is ready",
     "transpileFailed": "Project transpile failed"
   },

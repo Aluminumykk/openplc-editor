@@ -19,14 +19,14 @@
     "runtimeMock": "PLC 运行时：内存降级（程序不执行，调试/断点无效）"
   },
   "debugger": {
-    "notConnected": "调试与监视仅在 UE 内嵌编辑器中可用。",
+    "notConnected": "调试与监视仅在宿主内嵌编辑器中可用。",
     "projectUnavailable": "没有可仿真的打开项目，请先打开一个工程。",
     "releaseUnsupported": "浏览器运行时（rbcpp）不支持解除强置。",
     "unknownVariable": "未知的调试变量索引：{{index}}",
     "valueDecodeFailed": "无法为变量 {{index}}（{{type}}）解码值。"
   },
   "compiler": {
-    "notAvailable": "编译在 UE 宿主的运行时（rbcpp）中进行，浏览器构建不包含编译器。",
+    "notAvailable": "编译在宿主侧运行时（rbcpp）中进行，此构建形态不包含编译器。",
     "checkPassed": "rbcpp 检查通过——程序 ST 已就绪",
     "transpileFailed": "工程转译失败"
   },

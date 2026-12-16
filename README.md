@@ -1,8 +1,8 @@
 # Open PLC Editor - IDE
 
-> **⚠ 本仓是 fork**：`Aluminumykk/openplc-editor` —— [UPLC/USCADA 自动化游戏](https://github.com/Aluminumykk/openplc-editor)（UE 内嵌 IEC 61131-3 运行时项目）的纯 Web PLC 编辑器，基于上游 [Autonomy-Logic/openplc-editor](https://github.com/Autonomy-Logic/openplc-editor)（`e19af2105`）。
+> **⚠ 本仓是 fork**：`Aluminumykk/openplc-editor` —— **UPLC Editor**，一个纯 Web 版 IEC 61131-3 PLC 编辑器，基于上游 [Autonomy-Logic/openplc-editor](https://github.com/Autonomy-Logic/openplc-editor)（`e19af2105`）。
 >
-> **主要改动**：纯静态 SPA 剥离（浏览器自持：IndexedDB / File System Access 目录 / zip 工程包，无账号无云端）、中文化、TIA Portal 风格皮肤、rbcpp WASM 浏览器内运行时（离线编译诊断 + 仿真 + 监视）、USCADA 形态入口裁剪（隐藏云/服务器/远程设备/HMI 等不可用入口）。
+> **主要改动**：纯静态 SPA 剥离（浏览器自持：IndexedDB / File System Access 目录 / zip 工程包，无账号无云端）、中文化、TIA Portal 风格皮肤、内置 rbcpp WASM 运行时（离线编译诊断 + 仿真 + 监视 + 语句级调试）、面向嵌入场景的入口裁剪（隐藏云/服务器/远程设备等不可用入口）。
 >
 > **运行**：`npm_config_engine_strict=false npm run start:web`（:1314）/ `npm run build:web`（产物 `release/web/`）。
 >

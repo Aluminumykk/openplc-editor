@@ -38,7 +38,7 @@ const AboutModal = () => {
   // Fork 身份与 GPL 归属：随 fork 公开分发时，About 必须指回我们的源码仓（GPL-3.0
   // 分发义务）并保留上游署名。下方按钮全部有真实动作（上游/许可/源代码外链）。
   const description =
-    'OpenPLC Editor 的 fork，为 UPLC/USCADA 自动化游戏定制（纯 Web PLC IDE，IEC 61131-3）。GPL-3.0-only。'
+    'OpenPLC Editor 的 fork（纯 Web PLC IDE，IEC 61131-3，内置 rbcpp WASM 运行时）。GPL-3.0-only。'
   const copyrightYear = new Date().getFullYear()
   const copyright = `© ${copyrightYear} UPLC Contributors · 基于 OpenPLC Editor（© Autonomy®）`
   const repoUrl = 'https://github.com/Aluminumykk/openplc-editor'

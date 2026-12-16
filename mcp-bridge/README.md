@@ -61,7 +61,7 @@ uplc-mcp-bridge v0.1.0 已启动
 ## MCP 客户端配置
 
 三个客户端的配置片段都是同一种 `mcpServers` JSON（stdio 型：`command` + `args`）。
-把 `D:/KimiCode/UPLC/openplc-editor` 换成你的实际仓库路径。
+把 `<仓库路径>` 换成你的实际仓库路径。
 
 **Claude Desktop**（`%APPDATA%\Claude\claude_desktop_config.json`）：
 
@@ -70,7 +70,7 @@ uplc-mcp-bridge v0.1.0 已启动
   "mcpServers": {
     "uplc": {
       "command": "node",
-      "args": ["D:/KimiCode/UPLC/openplc-editor/mcp-bridge/dist/cli.js"]
+      "args": ["<仓库路径>/mcp-bridge/dist/cli.js"]
     }
   }
 }
@@ -84,7 +84,7 @@ uplc-mcp-bridge v0.1.0 已启动
   "mcpServers": {
     "uplc": {
       "command": "node",
-      "args": ["D:/KimiCode/UPLC/openplc-editor/mcp-bridge/dist/cli.js"]
+      "args": ["<仓库路径>/mcp-bridge/dist/cli.js"]
     }
   }
 }
@@ -97,7 +97,7 @@ uplc-mcp-bridge v0.1.0 已启动
   "mcpServers": {
     "uplc": {
       "command": "node",
-      "args": ["D:/KimiCode/UPLC/openplc-editor/mcp-bridge/dist/cli.js"],
+      "args": ["<仓库路径>/mcp-bridge/dist/cli.js"],
       "disabled": false,
       "alwaysAllow": []
     }
