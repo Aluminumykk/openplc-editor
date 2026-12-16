@@ -44,18 +44,21 @@
 | `vars.write` | `{name, value}`（value=IEC 字面量或 JSON） | `{ok}` |
 | `vars.force` | `{name, value}` | `{ok}`（排队强置，下周期生效） |
 
-### 调试（语句级；需先 `debug.start`，隐式停扫描）
+### 调试（语句级；需先 `debug.start`，隐式停扫描；与调试条同一状态机）
 | method | params | result |
 |---|---|---|
 | `debug.start` | – | `{ok}`（进入调试扫描） |
-| `debug.stop` | – | `{ok}` |
-| `debug.step` | – | `{cycle, line, column, completed}` |
+| `debug.stop` | – | `{ok}`（暂停扫描循环 + 退出调试态，会话保留） |
+| `debug.step` | – | `{active, stopped, file, line, cycle, error?}`（file/line 为编辑器坐标：POU 名 + body 行号） |
 | `debug.stepOver` | – | 同上 |
 | `debug.stepOut` | – | 同上 |
-| `debug.continue` | – | 同上（跑到断点或周期末） |
-| `debug.addBreakpoint` | `{line, condition?}` | `{ok}` |
+| `debug.continue` | – | 同上（断点间链式跨周期运行，直到停住；无断点才退出调试态） |
+| `debug.addBreakpoint` | `{file, line}` | `{ok, breakpoints:[{file, line}]}`（幂等；同样回写工程持久化） |
+| `debug.removeBreakpoint` | `{file, line}` | `{ok, breakpoints}` |
 | `debug.clearBreakpoints` | – | `{ok}` |
-| `debug.evaluate` | `{expression}` | `{value}`（JSON）或 error |
+| `debug.evaluate` | `{expression}` | `{ok, value}`（JSON）或 `{ok:false, error}`；需停在语句上 |
+
+`state.get` 额外携带 `debug: {active, stopped, file, line, cycle, error?}` 调试态快照。
 
 ### 日志
 | method | params | result |

@@ -13,7 +13,10 @@
  *   - vars.*：DebuggerPort 会话（sim.start 尽力建立；snapshot 只读出口
  *     见 debugger-adapter.ts 的 getActiveSessionSnapshot），写入走
  *     setVariable（索引来自 readDebugFile 合成的 debug-map）；
- *   - debug.*：v1 未接线，统一 -32002（方法表存在、走同一分发）；
+ *   - debug.*：语句级调试（WebDebugSession，与调试条同一状态机）——
+ *     start/stop/step/stepOver/stepOut/continue/addBreakpoint/clearBreakpoints/
+ *     evaluate；断点同样回写工程持久化；状态返回 {active, stopped, file,
+ *     line（编辑器坐标）, cycle, error?}；
  *   - logs.read：store 的 console slice（state.logs）。
  */
 
@@ -27,6 +30,7 @@ import type { DebuggerPort } from '../../../shared/ports/debugger-port'
 import type { ProjectPort } from '../../../shared/ports/project-port'
 import type { SimulatorPort } from '../../../shared/ports/simulator-port'
 import type { PLCProjectData } from '../../../shared/ports/types'
+import { getWebDebugSession, type StatementDebugState } from '../debug-session'
 import { encodeValueToBytes, inferTypeFromValueText, parseDeclaredTypes } from '../debug-variable-table'
 import { resolveProjectContext } from '../plc-project-context'
 
@@ -433,8 +437,60 @@ export function createUplcApi(deps: UplcBridgeDeps): UplcApi {
 
   // -- 方法表 ----------------------------------------------------------------
 
-  const debugNotWired = (): never => {
-    throw new BridgeError(BRIDGE_ERROR.NOT_RUNNING, '语句级调试在 v1 未接线（debug.* 暂不可用）')
+  const debugStatePayload = (state: StatementDebugState) => ({
+    active: state.active,
+    stopped: state.stopped,
+    file: state.file,
+    line: state.line,
+    cycle: state.cycle,
+    ...(state.error !== undefined && state.error !== '' ? { error: state.error } : {}),
+  })
+
+  /** 断点回写工程持久化（与调试条同一去向）；无 composition root（单测）则跳过。 */
+  const persistDebugBreakpoints = (): void => {
+    try {
+      const session = getWebDebugSession()
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const store = (require('@root/composition-root.web') as typeof import('@root/composition-root.web')).appStore
+      const byFile: Record<string, number[]> = {}
+      for (const breakpoint of session.getBreakpoints()) {
+        const lines = byFile[breakpoint.file] ?? []
+        if (!lines.includes(breakpoint.line)) {
+          lines.push(breakpoint.line)
+        }
+        byFile[breakpoint.file] = lines
+      }
+      for (const lines of Object.values(byFile)) {
+        lines.sort((a, b) => a - b)
+      }
+      store.getState().projectActions.setDebugBreakpoints(byFile)
+    } catch {
+      // 无 composition root（单测环境）：跳过持久化。
+    }
+  }
+
+  const stepKind = async (
+    kind: 'step' | 'stepOver' | 'stepOut' | 'continue',
+  ): Promise<ReturnType<typeof debugStatePayload>> => {
+    const session = getWebDebugSession()
+    const state =
+      kind === 'step'
+        ? await session.step()
+        : kind === 'stepOver'
+          ? await session.stepOver()
+          : kind === 'stepOut'
+            ? await session.stepOut()
+            : await session.resume()
+    return debugStatePayload(state)
+  }
+
+  const startDebug = async (): Promise<{ ok: true }> => {
+    try {
+      await getWebDebugSession().start()
+      return { ok: true }
+    } catch (error) {
+      throw new BridgeError(BRIDGE_ERROR.NOT_RUNNING, error instanceof Error ? error.message : String(error))
+    }
   }
 
   // 同步/异步皆可（invoke 统一 await）；纯同步的方法不标 async，免 require-await。
@@ -445,6 +501,7 @@ export function createUplcApi(deps: UplcBridgeDeps): UplcApi {
         project: { name: project.meta.name, path: project.meta.path, open: project.meta.path !== '' },
         sim: { running: deps.simulatorPort.isRunning() },
         wasm: deps.isWasmLive?.() ?? false,
+        debug: debugStatePayload(getWebDebugSession().getState()),
         version: pkg.version,
       }
     },
@@ -595,15 +652,57 @@ export function createUplcApi(deps: UplcBridgeDeps): UplcApi {
       return writeVariable(name, value, true)
     },
 
-    'debug.start': debugNotWired,
-    'debug.stop': debugNotWired,
-    'debug.step': debugNotWired,
-    'debug.stepOver': debugNotWired,
-    'debug.stepOut': debugNotWired,
-    'debug.continue': debugNotWired,
-    'debug.addBreakpoint': debugNotWired,
-    'debug.clearBreakpoints': debugNotWired,
-    'debug.evaluate': debugNotWired,
+    'debug.start': () => startDebug(),
+    'debug.stop': async () => {
+      await getWebDebugSession().stop()
+      return { ok: true as const }
+    },
+    'debug.step': () => stepKind('step'),
+    'debug.stepOver': () => stepKind('stepOver'),
+    'debug.stepOut': () => stepKind('stepOut'),
+    'debug.continue': () => stepKind('continue'),
+    'debug.addBreakpoint': (params) => {
+      const { file, line, condition } = (params ?? {}) as { file?: unknown; line?: unknown; condition?: unknown }
+      if (typeof file !== 'string' || file.length === 0) {
+        throw new BridgeError(BRIDGE_ERROR.INVALID_PARAMS, 'file 必须是非空字符串（POU 名）', { field: 'file' })
+      }
+      if (typeof line !== 'number' || !Number.isInteger(line) || line < 1) {
+        throw new BridgeError(BRIDGE_ERROR.INVALID_PARAMS, 'line 必须是正整数（编辑器行号，body 首行 = 1）', { field: 'line' })
+      }
+      if (condition !== undefined && condition !== null) {
+        throw new BridgeError(BRIDGE_ERROR.INVALID_PARAMS, '条件断点暂未开放（UI 未接线）', { field: 'condition' })
+      }
+      const session = getWebDebugSession()
+      if (!session.isBreakpointSet(file, line)) {
+        session.toggleBreakpoint(line, file)
+      }
+      persistDebugBreakpoints()
+      return { ok: true as const, breakpoints: session.getBreakpoints() }
+    },
+    'debug.removeBreakpoint': (params) => {
+      const { file, line } = (params ?? {}) as { file?: unknown; line?: unknown }
+      if (typeof file !== 'string' || typeof line !== 'number') {
+        throw new BridgeError(BRIDGE_ERROR.INVALID_PARAMS, 'file/line 必填', { field: 'file' })
+      }
+      const session = getWebDebugSession()
+      if (session.isBreakpointSet(file, line)) {
+        session.toggleBreakpoint(line, file)
+      }
+      persistDebugBreakpoints()
+      return { ok: true as const, breakpoints: session.getBreakpoints() }
+    },
+    'debug.clearBreakpoints': async () => {
+      await getWebDebugSession().clearAllBreakpoints()
+      persistDebugBreakpoints()
+      return { ok: true as const }
+    },
+    'debug.evaluate': async (params) => {
+      const { expression } = (params ?? {}) as { expression?: unknown }
+      if (typeof expression !== 'string' || expression.trim() === '') {
+        throw new BridgeError(BRIDGE_ERROR.INVALID_PARAMS, 'expression 必须是非空字符串', { field: 'expression' })
+      }
+      return getWebDebugSession().evaluate(expression)
+    },
 
     'logs.read': (params) => {
       const { limit } = (params ?? {}) as { limit?: unknown }
@@ -681,7 +780,8 @@ export interface WindowUplc {
     stepOver(): Promise<unknown>
     stepOut(): Promise<unknown>
     continue(): Promise<unknown>
-    addBreakpoint(line: number, condition?: string): Promise<unknown>
+    addBreakpoint(file: string, line: number): Promise<unknown>
+    removeBreakpoint(file: string, line: number): Promise<unknown>
     clearBreakpoints(): Promise<unknown>
     evaluate(expression: string): Promise<unknown>
   }
@@ -720,7 +820,8 @@ export function createWindowUplc(api: UplcApi): WindowUplc {
       stepOver: () => api.invoke('debug.stepOver'),
       stepOut: () => api.invoke('debug.stepOut'),
       continue: () => api.invoke('debug.continue'),
-      addBreakpoint: (line, condition) => api.invoke('debug.addBreakpoint', { line, condition }),
+      addBreakpoint: (file, line) => api.invoke('debug.addBreakpoint', { file, line }),
+      removeBreakpoint: (file, line) => api.invoke('debug.removeBreakpoint', { file, line }),
       clearBreakpoints: () => api.invoke('debug.clearBreakpoints'),
       evaluate: (expression) => api.invoke('debug.evaluate', { expression }),
     },

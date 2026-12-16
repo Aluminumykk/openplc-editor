@@ -498,13 +498,48 @@ describe('vars.*', () => {
   })
 })
 
-describe('debug.*（v1 未接线）', () => {
-  it('全部方法 → -32002', async () => {
+describe('debug.*（接线 WebDebugSession，与调试条同一状态机）', () => {
+  it('无仿真：start → -32002；stop → ok；步进族返回 idle 调试态', async () => {
     const api = createUplcApi(makeDeps())
-    const methods = ['debug.start', 'debug.stop', 'debug.step', 'debug.stepOver', 'debug.stepOut', 'debug.continue', 'debug.addBreakpoint', 'debug.clearBreakpoints', 'debug.evaluate']
-    for (const method of methods) {
-      await expectBridgeError(api.invoke(method, {}), BRIDGE_ERROR.NOT_RUNNING)
+    await expectBridgeError(api.invoke('debug.start', {}), BRIDGE_ERROR.NOT_RUNNING)
+    expect(await api.invoke('debug.stop', {})).toEqual({ ok: true })
+    for (const method of ['debug.step', 'debug.stepOver', 'debug.stepOut', 'debug.continue']) {
+      const state = (await api.invoke(method, {})) as { active: boolean; stopped: boolean }
+      expect(state.active).toBe(false)
     }
+  })
+
+  it('断点增删清 + 求值未启动拒绝', async () => {
+    const api = createUplcApi(makeDeps())
+
+    const added = (await api.invoke('debug.addBreakpoint', { file: 'Main', line: 3 })) as {
+      ok: boolean
+      breakpoints: Array<{ file: string; line: number }>
+    }
+    expect(added.ok).toBe(true)
+    expect(added.breakpoints).toEqual([{ file: 'Main', line: 3 }])
+
+    // 重复添加幂等。
+    const again = (await api.invoke('debug.addBreakpoint', { file: 'Main', line: 3 })) as { breakpoints: unknown[] }
+    expect(again.breakpoints).toHaveLength(1)
+
+    // 条件断点暂未开放。
+    await expectBridgeError(api.invoke('debug.addBreakpoint', { file: 'Main', line: 3, condition: 'X > 1' }), BRIDGE_ERROR.INVALID_PARAMS)
+
+    const removed = (await api.invoke('debug.removeBreakpoint', { file: 'Main', line: 3 })) as { breakpoints: unknown[] }
+    expect(removed.breakpoints).toHaveLength(0)
+
+    await api.invoke('debug.addBreakpoint', { file: 'Main', line: 1 })
+    expect(await api.invoke('debug.clearBreakpoints', {})).toEqual({ ok: true })
+
+    const evaluated = (await api.invoke('debug.evaluate', { expression: 'X + 1' })) as { ok: boolean }
+    expect(evaluated.ok).toBe(false)
+  })
+
+  it('state.get 携带调试态', async () => {
+    const api = createUplcApi(makeDeps())
+    const state = (await api.invoke('state.get', {})) as { debug: { active: boolean } }
+    expect(state.debug.active).toBe(false)
   })
 })
 
