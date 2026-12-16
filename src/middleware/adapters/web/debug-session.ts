@@ -522,6 +522,11 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
       // 周期（rbcpp debug_run 周期完成后自动进入下一周期），直到断点停住、用户
       // ⏹（epoch 变化）、会话死、或 resume 且当前文件无可生效断点（没必要链）。
       // 链式期间对外呈运行态（stopped=false，⏹ 可点来打断）。
+      // 步出特殊：Out 的停止条件"帧深 < 进入深度"在新周期顶层永远无法满足——
+      // 按原 kind 链会每周期跑满、无限空转（顶层步出曾打成 ~千周期狂奔直到撞
+      // 周期上限）。链式步出降级为普通单步：落在下周期首语句（GDB 跳出 main
+      // 落在调用处的语义），一步必停。
+      let chainKind: StepKind = kind
       let chain = 0
       while (
         result.completed &&
@@ -534,7 +539,8 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
           return setState({ ...idleState(), error: '跨周期链式执行超过上限' })
         }
         setState({ active: true, stopped: false, line: null, file: null, cycle: result.cycle })
-        result = await callStep(current, kind)
+        chainKind = chainKind === 'stepOut' ? 'step' : chainKind
+        result = await callStep(current, chainKind)
       }
     } catch (error) {
       // 会话死（WasmSessionError 等）：active=false + error。

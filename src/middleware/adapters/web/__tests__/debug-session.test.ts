@@ -514,6 +514,20 @@ describe('步进', () => {
     expect(state).toMatchObject({ active: true, stopped: true, line: 1, file: 'Main', cycle: 13 })
   })
 
+  it('顶层步出跨周期：跑满本周期后链单步，落在下周期首语句（不空转）', async () => {
+    const { session, fake } = createHarness()
+    await session.start()
+    // Out 在顶层永远跑满周期（completed）；链式应降级为 step 一步停住。
+    fake.queue({ cycle: 20, line: null, column: null, completed: true })
+    fake.queue({ cycle: 21, line: 19, column: 3, completed: false })
+
+    const state = await session.stepOut()
+
+    expect(fake.calls.filter((call) => call === 'debugStepOut')).toHaveLength(1)
+    expect(fake.calls.filter((call) => call === 'debugStep')).toHaveLength(1)
+    expect(state).toMatchObject({ active: true, stopped: true, line: 1, file: 'Main', cycle: 21 })
+  })
+
   it('completed 退出后再步进：非调试态 no-op（不驱动会话）', async () => {
     const { session, fake } = createHarness()
     await session.start()
