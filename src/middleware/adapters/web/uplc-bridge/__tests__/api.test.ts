@@ -583,3 +583,36 @@ describe('分发', () => {
     expect(seen).toHaveLength(1)
   })
 })
+describe('debug.selftest（快速自测）', () => {
+  const withProject = (): UplcBridgeDeps =>
+    makeDeps({}, makeState({ meta: { name: 'P', path: '/webdir/p' }, data: PROJECT_DATA }))
+
+  it('mock 端口下 sim 起、debug.start 因无真实会话失败 → ok:false + 逐步 trace', async () => {
+    const deps = withProject()
+    const api = createUplcApi(deps)
+    const result = (await api.invoke('debug.selftest', { cycles: 3 })) as {
+      ok: boolean
+      wasm: boolean
+      trace: Array<{ step: string; ok?: boolean }>
+    }
+    expect(result.ok).toBe(false)
+    expect(result.wasm).toBe(false)
+    expect(result.trace.map((entry) => entry.step)).toEqual(['sim.start', 'debug.start'])
+    expect(result.trace[1].ok).toBe(false)
+    // sim.start 走了 loadFirmware（mock 成功）。
+    expect(deps.simulatorPort.loadFirmware).toHaveBeenCalled()
+  })
+
+  it('sim.start 失败 → 立即收工，trace 只到 sim.start', async () => {
+    const deps = withProject()
+    ;(deps.simulatorPort.loadFirmware as jest.Mock).mockResolvedValue({ success: false, error: '固件坏' })
+    const api = createUplcApi(deps)
+    const result = (await api.invoke('debug.selftest', {})) as {
+      ok: boolean
+      trace: Array<{ step: string; ok?: boolean; error?: string }>
+    }
+    expect(result.ok).toBe(false)
+    expect(result.trace).toHaveLength(1)
+    expect(result.trace[0]).toMatchObject({ step: 'sim.start', ok: false })
+  })
+})

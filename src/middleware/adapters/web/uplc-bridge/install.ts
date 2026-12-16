@@ -31,6 +31,7 @@ const api = createUplcApi({
   debuggerPort: editorPorts.debugger,
   getActiveSessionSnapshot,
   isWasmLive: isWasmRuntimeLive,
+  addLog: (log) => appStore.getState().consoleActions.addLog(log),
 })
 
 // 幂等守卫：dev 下 HMR 重求值本模块时不重复挂指示点/起重复连接。

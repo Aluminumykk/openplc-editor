@@ -109,6 +109,8 @@ export interface UplcBridgeDeps {
   getActiveSessionSnapshot?: () => Promise<Record<string, string> | null>
   /** 最近一次 wasm 会话是否落在真实运行时（state.get.wasm）。 */
   isWasmLive?: () => boolean
+  /** 写控制台日志（selftest 的逐步入账；缺省静默丢弃）。 */
+  addLog?: (log: { level?: 'debug' | 'info' | 'warning' | 'error'; message: string }) => void
 }
 
 // ---------------------------------------------------------------------------
@@ -702,6 +704,73 @@ export function createUplcApi(deps: UplcBridgeDeps): UplcApi {
         throw new BridgeError(BRIDGE_ERROR.INVALID_PARAMS, 'expression 必须是非空字符串', { field: 'expression' })
       }
       return getWebDebugSession().evaluate(expression)
+    },
+
+    /**
+     * 快速自测（临时测试 API；⚡ 按钮 / ?uplc-autotest=1 驱动）：
+     * 开仿真（已在跑则复用）→ debug.start → 载入工程持久化断点 → cycles 次
+     * continue（记录每次停点）→ 逐个求值 expressions → debug.stop。
+     * 返回 {ok, wasm, trace:[...]}——trace 每步一条，供断言/肉眼核对。
+     */
+    'debug.selftest': async (params) => {
+      const { cycles, expressions } = (params ?? {}) as { cycles?: unknown; expressions?: unknown }
+      const maxCycles = typeof cycles === 'number' && Number.isFinite(cycles) && cycles > 0 ? Math.floor(cycles) : 5
+      const exprs = Array.isArray(expressions) ? (expressions as unknown[]).filter((e): e is string => typeof e === 'string') : []
+      const trace: Array<Record<string, unknown>> = []
+      /** 每步入账：trace（返回值）+ 控制台日志（时间戳可核对"停住期间数据是否冻结"）。 */
+      const mark = (entry: Record<string, unknown>): void => {
+        trace.push(entry)
+        deps.addLog?.({ level: 'info', message: `[selftest] ${JSON.stringify(entry)}` })
+      }
+      try {
+        if (!deps.simulatorPort.isRunning()) {
+          const started = (await handlers['sim.start'](undefined)) as { ok: boolean; error?: string }
+          mark({ step: 'sim.start', ...started })
+          if (!started.ok) return { ok: false, wasm: false, trace }
+        } else {
+          mark({ step: 'sim.start', skipped: 'already-running' })
+        }
+
+        try {
+          await startDebug()
+          mark({ step: 'debug.start', ok: true })
+        } catch (error) {
+          mark({ step: 'debug.start', ok: false, error: error instanceof Error ? error.message : String(error) })
+          return { ok: false, wasm: deps.isWasmLive?.() ?? false, trace }
+        }
+
+        // 工程持久化断点（project.data.debugBreakpoints）→ 会话清单。
+        const session = getWebDebugSession()
+        const persisted = deps.getState().project.data?.debugBreakpoints ?? {}
+        let loaded = 0
+        for (const [file, lines] of Object.entries(persisted)) {
+          for (const line of lines) {
+            if (!session.isBreakpointSet(file, line)) {
+              session.toggleBreakpoint(line, file)
+            }
+            loaded += 1
+          }
+        }
+        mark({ step: 'breakpoints.load', count: loaded, persisted })
+
+        for (let i = 0; i < maxCycles; i += 1) {
+          const state = await stepKind('continue')
+          mark({ step: `continue#${i + 1}`, ...state })
+          if (state.error !== undefined) break
+        }
+
+        for (const expression of exprs) {
+          const result = await getWebDebugSession().evaluate(expression)
+          mark({ step: `evaluate:${expression}`, ...result })
+        }
+
+        await getWebDebugSession().stop()
+        mark({ step: 'debug.stop', ok: true })
+        return { ok: true, wasm: deps.isWasmLive?.() ?? false, trace }
+      } catch (error) {
+        mark({ step: 'failed', error: error instanceof Error ? error.message : String(error) })
+        return { ok: false, wasm: deps.isWasmLive?.() ?? false, trace }
+      }
     },
 
     'logs.read': (params) => {

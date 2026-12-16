@@ -71,6 +71,90 @@ function installOpenPouBridge(): void {
   })
 }
 
+// ---------------------------------------------------------------------------
+// ⚡ 快速自测（临时测试 API；调试用，后续可拆）
+//
+// 点按钮或带 ?uplc-autotest=1 打开页面 → 走 uplc-bridge 的 debug.selftest：
+// 开仿真 → 开始调试 → 载入工程持久化断点（debugBreakpoints）→ 多次继续 →
+// 求值 → 收工，trace 渲染到右下角固定面板（也是自动化读数的锚点）。
+// 断点在项目里配（调试条打的断点已随工程持久化，或手编 project.json）。
+// ---------------------------------------------------------------------------
+
+interface WindowUplcLike {
+  invoke(method: string, params?: unknown): Promise<unknown>
+}
+
+function selfTestPanel(): { btn: HTMLButtonElement; pre: HTMLPreElement } {
+  let btn = document.getElementById('uplc-selftest-btn') as HTMLButtonElement | null
+  let pre = document.getElementById('uplc-selftest-result') as HTMLPreElement | null
+  if (btn === null) {
+    btn = document.createElement('button')
+    btn.id = 'uplc-selftest-btn'
+    btn.textContent = '⚡自测'
+    btn.title = '快速自测：开仿真 → 调试 → 工程断点跑 5 周期（uplc debug.selftest）'
+    btn.style.cssText =
+      'position:fixed;right:12px;bottom:48px;z-index:99;padding:4px 10px;border-radius:6px;' +
+      'border:1px solid rgba(34,197,94,.55);background:rgba(17,24,39,.92);color:#4ade80;' +
+      'font-size:12px;cursor:pointer;'
+    document.body.appendChild(btn)
+  }
+  if (pre === null) {
+    pre = document.createElement('pre')
+    pre.id = 'uplc-selftest-result'
+    pre.style.cssText =
+      'position:fixed;right:12px;top:56px;max-width:46vw;max-height:70vh;overflow:auto;' +
+      'background:rgba(17,24,39,.95);color:#9fd18b;font-size:11px;line-height:1.5;' +
+      'padding:10px;border-radius:8px;z-index:99;display:none;white-space:pre-wrap;'
+    document.body.appendChild(pre)
+  }
+  return { btn, pre }
+}
+
+async function runSelfTest(): Promise<void> {
+  const { pre } = selfTestPanel()
+  const uplc = (window as unknown as { uplc?: WindowUplcLike }).uplc
+  if (uplc === undefined) {
+    pre.style.display = 'block'
+    pre.textContent = 'window.uplc 不可用（uplc-bridge 未安装）'
+    return
+  }
+  pre.style.display = 'block'
+  pre.textContent = '自测运行中…'
+  try {
+    const result = await uplc.invoke('debug.selftest', { cycles: 5 })
+    pre.textContent = JSON.stringify(result, null, 2)
+  } catch (error) {
+    pre.textContent = `自测失败: ${error instanceof Error ? error.message : String(error)}`
+  }
+}
+
+function installSelfTestButton(): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return
+  const { btn } = selfTestPanel()
+  btn.addEventListener('click', () => {
+    void runSelfTest()
+  })
+}
+
+/** ?uplc-autotest=1：等工程打开后自动跑一次（自动化验证用，免点击）。 */
+function installAutoTest(): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return
+  if (!window.location.search.includes('uplc-autotest')) return
+  const timer = window.setInterval(() => {
+    const uplc = (window as unknown as { uplc?: WindowUplcLike }).uplc
+    if (uplc === undefined) return
+    uplc
+      .invoke('state.get')
+      .then((state) => {
+        const project = (state as { project?: { open?: boolean } }).project
+        if (project?.open !== true) return
+        window.clearInterval(timer)
+        return runSelfTest()
+      })
+      .catch(() => undefined)
+  }, 1000)
+}
+
 function mountDebugToolbar(): void {
   if (typeof document === 'undefined') return
   const slot = document.querySelector(SLOT_SELECTOR)
@@ -95,6 +179,8 @@ function tryMountWhenSlotReady(): void {
 
 if (typeof window !== 'undefined') {
   installOpenPouBridge()
+  installSelfTestButton()
+  installAutoTest()
   if (document.readyState === 'loading') {
     window.addEventListener('DOMContentLoaded', tryMountWhenSlotReady, { once: true })
   } else {
