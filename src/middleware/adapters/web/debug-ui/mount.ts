@@ -110,21 +110,25 @@ function selfTestPanel(): { btn: HTMLButtonElement; pre: HTMLPreElement } {
   return { btn, pre }
 }
 
+let selfTestRunCount = 0
+
 async function runSelfTest(): Promise<void> {
   const { pre } = selfTestPanel()
   const uplc = (window as unknown as { uplc?: WindowUplcLike }).uplc
+  selfTestRunCount += 1
+  const header = `#${selfTestRunCount} · ${new Date().toLocaleTimeString()}`
   if (uplc === undefined) {
     pre.style.display = 'block'
-    pre.textContent = 'window.uplc 不可用（uplc-bridge 未安装）'
+    pre.textContent = `${header}\nwindow.uplc 不可用（uplc-bridge 未安装）`
     return
   }
   pre.style.display = 'block'
-  pre.textContent = '自测运行中…'
+  pre.textContent = `${header} · 运行中…`
   try {
     const result = await uplc.invoke('debug.selftest', { cycles: 5 })
-    pre.textContent = JSON.stringify(result, null, 2)
+    pre.textContent = `${header}\n${JSON.stringify(result, null, 2)}`
   } catch (error) {
-    pre.textContent = `自测失败: ${error instanceof Error ? error.message : String(error)}`
+    pre.textContent = `${header}\n自测失败: ${error instanceof Error ? error.message : String(error)}`
   }
 }
 
