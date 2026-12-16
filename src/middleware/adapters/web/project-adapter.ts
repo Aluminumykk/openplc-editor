@@ -41,6 +41,7 @@ import {
   loadRecord,
   parseWebFilePath,
   parseWebPath,
+  PENDING_PLCOPEN_FILE,
   readRecentProjects,
   readSingleFile,
   removeRecentProject as removeRecentEntry,
@@ -51,7 +52,6 @@ import {
   webProjectPath,
   writeProjectFilesToRecord,
   writeSingleFile,
-  PENDING_PLCOPEN_FILE,
 } from './storage/web-project'
 
 const CLOUD_UNAVAILABLE: CloudProjectsResult = { status: 'unavailable' }

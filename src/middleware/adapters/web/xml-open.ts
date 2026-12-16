@@ -25,7 +25,7 @@ import { parsePlcopenXml, type PlcopenParseResult } from '@root/frontend/utils/P
 import type { ProjectResponse } from '../../shared/ports/project-port'
 import { t } from './i18n-web'
 import { putProjectRecord, type WebProjectRecord } from './storage/idb'
-import { webProjectPath, PENDING_PLCOPEN_FILE } from './storage/web-project'
+import { PENDING_PLCOPEN_FILE,webProjectPath } from './storage/web-project'
 
 /** pending 标记文件名：记录里以此保存原始 PLCopen XML（语义对应 RawProjectFiles.pendingPlcopenSource）。
  *  定义在 storage/web-project.ts（避免与其循环依赖），此处转口导出保持调用方稳定。 */

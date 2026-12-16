@@ -158,6 +158,13 @@ export function createWebSimulatorAdapter(deps: WebSimulatorAdapterDeps = {}): S
     latestValues = new Map()
     void dead?.destroy().catch(() => undefined)
     for (const listener of stopListeners) listener()
+    notifySimStopped()
+  }
+
+  const notifySimStopped = (): void => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('uplc-sim-stopped'))
+    }
   }
 
   async function ensureTable(): Promise<VariableTable | null> {
@@ -259,6 +266,7 @@ export function createWebSimulatorAdapter(deps: WebSimulatorAdapterDeps = {}): S
       latestValues = new Map()
       await current?.destroy().catch(() => undefined)
       for (const listener of stopListeners) listener()
+      notifySimStopped()
       return { success: true }
     },
 

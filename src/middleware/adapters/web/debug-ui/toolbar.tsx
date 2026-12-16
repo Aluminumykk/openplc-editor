@@ -139,22 +139,23 @@ interface ControlDef {
 
 /**
  * 禁用矩阵（simRunning = 仿真会话存活，扫描循环可能正被调试/暂停停着；
- * waiting = 调试已启用但仿真未启动）：
+ * waiting = 调试已启用但仿真未启动）。不变式：**会话死 ⇒ 附着调试只剩
+ * "退出调试"**——步进/继续一律以 simRunning 为门槛（仿真停止/重启时调试态
+ * 会被事件自动清掉，这里是不信状态快照新鲜度的双保险）。
  * - ▶ 开始：非调试态即可用——不要求仿真在跑；仿真未跑时进「待命」，
  *   仿真一启动即在扫描入口停住（第一周期即可调试）。
- * - 单步族：调试态且停在语句上。
- * - ⏩ 继续：调试态非待命（debugContinue，断点间链式运行）或非调试态且
- *   仿真在跑（恢复扫描）；待命时无会话可驱动，禁用。
- * - ⏹ 暂停：调试态（含待命）或仿真在跑——它是链式运行的打断出口，
- *   语义 = 暂停扫描循环 + 退出调试态（会话保留，销毁唯一入口 = 仿真停止）。
+ * - 单步族：调试态 + 停在语句上 + 仿真在跑。
+ * - ⏩ 继续：调试态非待命且仿真在跑（debugContinue，断点间链式运行）；
+ *   非调试态且仿真在跑 = 恢复扫描；待命/仿真停都禁用。
+ * - ⏹ 暂停：调试态（含待命）或仿真在跑——仿真停止后它是调试唯一的出口。
  */
 const CONTROLS: ControlDef[] = [
   { key: 'start', glyph: '▶', label: 'debug.start', disabled: (a) => a, run: (s) => s.start() },
-  { key: 'step', glyph: '↧', label: 'debug.step', disabled: (a, s) => !a || !s, run: (s) => s.step() },
-  { key: 'stepOver', glyph: '⤳', label: 'debug.stepOver', disabled: (a, s) => !a || !s, run: (s) => s.stepOver() },
-  { key: 'stepOut', glyph: '↥', label: 'debug.stepOut', disabled: (a, s) => !a || !s, run: (s) => s.stepOut() },
-  { key: 'resume', glyph: '⏩', label: 'debug.resume', disabled: (a, _s, w, simRunning) => w || (!a && !simRunning), run: (s) => s.resume() },
-  { key: 'stop', glyph: '⏹', label: 'debug.pause', disabled: (a, _s, _w, simRunning) => !a && !simRunning, run: (s) => s.stop() },
+  { key: 'step', glyph: '↧', label: 'debug.step', disabled: (a, s, _w, r) => !a || !s || !r, run: (s) => s.step() },
+  { key: 'stepOver', glyph: '⤳', label: 'debug.stepOver', disabled: (a, s, _w, r) => !a || !s || !r, run: (s) => s.stepOver() },
+  { key: 'stepOut', glyph: '↥', label: 'debug.stepOut', disabled: (a, s, _w, r) => !a || !s || !r, run: (s) => s.stepOut() },
+  { key: 'resume', glyph: '⏩', label: 'debug.resume', disabled: (_a, _s, w, r) => !r || w, run: (s) => s.resume() },
+  { key: 'stop', glyph: '⏹', label: 'debug.pause', disabled: (a, _s, _w, r) => !a && !r, run: (s) => s.stop() },
 ]
 
 export function DebugToolbar(): JSX.Element {
@@ -330,7 +331,7 @@ export function DebugToolbar(): JSX.Element {
       <button
         type='button'
         className='wdb-strip-btn wdb-strip-eval'
-        disabled={!stopped}
+        disabled={!stopped || !simRunning}
         title={t('debug.evaluate')}
         onClick={() => setEvalOpen((open) => !open)}
       >

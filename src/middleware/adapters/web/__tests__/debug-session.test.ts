@@ -308,6 +308,29 @@ describe('start', () => {
     expect(session.getState().active).toBe(false)
   })
 
+  it('附着调试中仿真停止：自动退出调试（只剩重开），待命态不受影响', async () => {
+    const { session, sim } = createHarness()
+    await session.start()
+    expect(session.getState().active).toBe(true)
+
+    // 仿真停止（红方块/崩溃）= 会话死。
+    sim.running = false
+    sim.session = null
+    window.dispatchEvent(new CustomEvent('uplc-sim-stopped'))
+    expect(session.getState()).toMatchObject({ active: false, error: '仿真已停止，调试已退出' })
+  })
+
+  it('附着调试中仿真被重启：旧会话已销毁，自动退出调试', async () => {
+    const { session, sim } = createHarness()
+    await session.start()
+    expect(session.getState().active).toBe(true)
+
+    // Play 重按：loadFirmware 换新会话前先发 started 事件。
+    window.dispatchEvent(new CustomEvent('uplc-sim-started'))
+    expect(session.getState()).toMatchObject({ active: false, error: '仿真已重启，调试已退出' })
+    expect(sim.pauseCount).toBe(1)
+  })
+
   it('待命态步进/继续：无会话可驱动，原样返回保持待命', async () => {
     const { session, fake, sim } = createHarness()
     sim.running = false

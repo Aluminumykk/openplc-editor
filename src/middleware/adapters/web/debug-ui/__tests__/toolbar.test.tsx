@@ -213,6 +213,19 @@ describe('DebugToolbar 按钮禁用矩阵', () => {
     expect(button(t('debug.evaluate')).disabled).toBe(true)
   })
 
+  it('激活且停止 + 仿真未运行：仅"暂停"可用（会话死 ⇒ 只剩退出调试）', () => {
+    mockIsSimRunning.mockReturnValue(false)
+    render(<DebugToolbar />)
+    pushState(STOPPED)
+
+    expect(button(t('debug.start')).disabled).toBe(true)
+    expect(button(t('debug.pause')).disabled).toBe(false)
+    for (const label of [t('debug.resume'), t('debug.step'), t('debug.stepOver'), t('debug.stepOut')]) {
+      expect(button(label).disabled).toBe(true)
+    }
+    expect(button(t('debug.evaluate')).disabled).toBe(true)
+  })
+
   it('激活且等待仿真（waiting）：仅"暂停"可用（取消待命）', () => {
     render(<DebugToolbar />)
     pushState({ ...STOPPED, stopped: false, waiting: true })

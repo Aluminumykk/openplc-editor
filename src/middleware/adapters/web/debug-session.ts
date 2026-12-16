@@ -448,7 +448,24 @@ export function createWebDebugSession(deps: WebDebugSessionDeps = {}): WebDebugS
 
   if (typeof window !== 'undefined') {
     window.addEventListener('uplc-sim-started', () => {
-      takeoverOnSimStarted()
+      if (!state.active) {
+        return
+      }
+      if (state.waiting === true) {
+        takeoverOnSimStarted()
+        return
+      }
+      // 调试附着中仿真被重启（Play 重按/loadFirmware 换了会话）：旧会话已
+      // 销毁，附着失效——退出调试，只留重新开始的余地。
+      epoch += 1
+      setState({ ...idleState(), error: '仿真已重启，调试已退出' })
+    })
+    window.addEventListener('uplc-sim-stopped', () => {
+      // 会话死 ⇒ 附着调试立即失效（不变式 3）。待命态没附着任何东西，保留。
+      if (state.active && state.waiting !== true) {
+        epoch += 1
+        setState({ ...idleState(), error: '仿真已停止，调试已退出' })
+      }
     })
   }
 
